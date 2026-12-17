@@ -82,6 +82,7 @@ button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible
   background: #0a2b35;
   isolation: isolate;
 }
+.game-frame.expansive-chart { height: min(760px, 78vw); }
 #game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .canvas-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 36%, rgba(3, 17, 24, .45) 100%); }
 
@@ -312,6 +313,7 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
   .topbar { height: 58px; padding: 0 17px; }
   .live-indicator { display: none; }
   .game-frame { flex: 1 1 auto; height: auto; min-height: 0; }
+  .game-frame.expansive-chart { height: auto; }
   .menu-screen { align-items: flex-start; padding: 16vh 8% 10%; }
   .menu-copy { width: 100%; }
   h1 { font-size: clamp(43px, 11vw, 67px); }

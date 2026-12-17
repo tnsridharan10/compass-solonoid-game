@@ -66,7 +66,7 @@
             <article><span class="note-number">01</span><h3>Three pins, in order</h3><p>Chart 01 is a safe-water tutorial. Activate each pin-lock station in sequence before the 2-minute training timer expires.</p></article>
             <article><span class="note-number">02</span><h3>Set your azimuth</h3><p>Turn the needle with <kbd>Q</kbd>/<kbd>E</kbd> or the −/+ controls until it matches the active station's displayed bearing (within 8°).</p></article>
             <article><span class="note-number">03</span><h3>Pulse on the beat</h3><p>Press <kbd>SPACE</kbd> when the moving beat bar enters its gold window. A correct bearing and rhythm are both required.</p></article>
-            <article><span class="note-number">04</span><h3>Score & unlock</h3><p>Accurate, on-beat pulses earn points; misses cost points and coil energy. Clear all three pins to unlock Chart 02. Open-water charts use WASD / arrow keys to steer.</p></article>
+            <article><span class="note-number">04</span><h3>Score & unlock</h3><p>Accurate, on-beat pulses earn points; misses cost points and coil energy. Clear all three pins to unlock Chart 02, where five distinct nodes form a linked circuit across a wider chart.</p></article>
           </div>
           <button class="primary-button notes-cta" data-screen="play"><span>▶</span> UNDERSTOOD — SET SAIL</button>
         </section>
@@ -89,8 +89,8 @@
             <div class="hud-chip hud-time"><small id="hud-timer-label">TIME TO TIDE</small><b id="hud-timer">01:30</b></div>
             <button class="hud-pause" id="pause-button" type="button">Ⅱ <span>PAUSE</span></button>
           </div>
-          <aside class="tutorial-card" id="tutorial-card" hidden aria-label="Three-pin training status">
-            <div class="tutorial-topline"><small>BEGINNER TRAINING</small><b>SCORE <span id="tutorial-score">000</span></b></div>
+          <aside class="tutorial-card" id="tutorial-card" hidden aria-label="Magnetic lock sequence status">
+            <div class="tutorial-topline"><small id="puzzle-mode">BEGINNER TRAINING</small><b>SCORE <span id="tutorial-score">000</span></b></div>
             <strong id="tutorial-station">PIN 01 / 03</strong>
             <p id="tutorial-hint" aria-live="polite">Tune the needle to the target, then pulse on the beat.</p>
             <div class="tutorial-target-row"><span id="tutorial-target">NEEDLE → 045°</span><b id="tutorial-beat-readout">FIND THE BEAT</b></div>

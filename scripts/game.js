@@ -3,6 +3,7 @@
 
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
+  const gameFrame = canvas.parentElement;
   const loadingScreen = document.getElementById("loading-screen");
   const loadingProgress = document.getElementById("loading-progress");
   const screens = {
@@ -47,8 +48,8 @@
     motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
     bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600,
     pulseStartedAt: 0, fieldDisruptedUntil: 0, pulseFeedbackUntil: 0,
-    maxUnlockedLevel: 1,
-    tutorial: { active: false, briefing: false, startedAt: 0, beatInterval: 3200, beatWindow: 220, stations: [], current: 0, score: 0, feedback: "", feedbackUntil: 0 }
+    maxUnlockedLevel: 1, frameObserver: null,
+    tutorial: { active: false, beginner: false, briefing: false, startedAt: 0, beatInterval: 3200, beatWindow: 220, stations: [], current: 0, score: 0, feedback: "", feedbackUntil: 0 }
   };
   const storageKey = "azimuth-settings";
   const progressKey = "azimuth-progress";
@@ -106,7 +107,10 @@
     canvas.width = Math.round(rect.width * state.dpr);
     canvas.height = Math.round(rect.height * state.dpr);
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
-    if (state.scene === "playing" && state.boat.x === 0) setBoatAtStart();
+    if (state.tutorial.active) {
+      state.boat.x = state.width * .5;
+      state.boat.y = state.height * .53;
+    } else if (state.scene === "playing" && state.boat.x === 0) setBoatAtStart();
   }
 
   function loadSettings() {
@@ -175,6 +179,7 @@
   function showScreen(name) {
     Object.keys(screens).forEach(key => { screens[key].hidden = key !== name; });
     state.scene = name === "play" ? "playing" : name;
+    gameFrame.classList.toggle("expansive-chart", name === "play" && state.level === 1);
     if (name === "levels") renderLevels();
     if (name === "play") {
       document.getElementById("game-message").hidden = true;
@@ -218,15 +223,17 @@
       return;
     }
     state.level = index;
-    state.tutorial.active = index === 0;
+    state.tutorial.active = index <= 1;
+    state.tutorial.beginner = index === 0;
     state.tutorial.briefing = false;
     state.tutorial.startedAt = 0;
     state.tutorial.current = 0;
     state.tutorial.score = 0;
     state.tutorial.feedback = "";
     state.tutorial.feedbackUntil = 0;
+    const stationBearings = index === 0 ? [45, 135, 225] : index === 1 ? [0, 72, 144, 216, 288] : [];
     state.tutorial.stations = state.tutorial.active
-      ? [45, 135, 225].map(bearing => ({ bearing, locked: false }))
+      ? stationBearings.map(bearing => ({ bearing, locked: false }))
       : [];
     state.timer = state.tutorial.active ? 120 : state.difficulty === "calm" ? 120 : state.difficulty === "rough" ? 65 : 90;
     state.won = false;
@@ -243,18 +250,22 @@
       state.bearing = 0;
     }
     document.getElementById("hud-level").textContent = `0${index + 1} / ${levels[index].name.toUpperCase()}`;
-    document.getElementById("hud-timer-label").textContent = state.tutorial.active ? "TRAINING TIME" : "TIME TO TIDE";
+    document.getElementById("hud-timer-label").textContent = state.tutorial.active ? state.tutorial.beginner ? "TRAINING TIME" : "LOCKDOWN TIMER" : "TIME TO TIDE";
     document.getElementById("tutorial-card").hidden = !state.tutorial.active;
     document.getElementById("game-screen").classList.toggle("tutorial-active", state.tutorial.active);
-    document.getElementById("course-label").textContent = state.tutorial.active ? "PINS SECURED" : "COURSE TO HARBOR";
-    document.getElementById("course-hint").textContent = state.tutorial.active ? "Lock all three in order" : "Keep to the marked channel";
+    document.getElementById("puzzle-mode").textContent = state.tutorial.beginner ? "BEGINNER TRAINING" : "FIVE-NODE LINK";
+    document.getElementById("course-label").textContent = state.tutorial.active ? "NODES LINKED" : "COURSE TO HARBOR";
+    document.getElementById("course-hint").textContent = state.tutorial.active ? `Lock all ${stationBearings.length} in order` : "Keep to the marked channel";
     document.getElementById("game-message").hidden = true;
     showScreen("play");
     state.lastTime = performance.now();
     updateHud();
     updateRigHud(state.lastTime);
     if (state.tutorial.active) {
-      showMessage("BEGINNER TRAINING", "Three pins. One rhythm.", "Tune the azimuth needle to the active pin's bearing (within 8°). Press SPACE when the beat bar reaches its gold window. Lock all three pins in order before the two-minute timer runs out.", "BEGIN TUTORIAL", false);
+      const briefing = state.tutorial.beginner
+        ? ["BEGINNER TRAINING", "Three pins. One rhythm.", "Tune the azimuth needle to the active pin's bearing (within 8°). Press SPACE when the beat bar reaches its gold window. Lock all three pins in order before the two-minute timer runs out.", "BEGIN TUTORIAL"]
+        : ["CHART 02 · WIDOW'S REACH", "Link five magnetic pins.", "This expanded ocean chart has five stations, each with a different magnetic bearing. Tune to the active node, then pulse inside the gold beat window. Locks activate only in sequence; every completed node stays illuminated and connects to the last.", "BEGIN LOCKDOWN"];
+      showMessage(briefing[0], briefing[1], briefing[2], briefing[3], false);
       state.tutorial.briefing = true;
       document.getElementById("message-action").dataset.tutorialIntro = "true";
       updateTutorialHud(state.lastTime);
@@ -314,6 +325,7 @@
     drawCoastlines();
     drawIslands();
     drawChartDetails();
+    if (state.tutorial.active && state.level === 1) drawWideOceanChart();
     if (state.scene === "playing" || state.scene === "paused") drawLevel();
   }
 
@@ -498,8 +510,46 @@
     ctx.restore();
   }
 
+  function drawWideOceanChart() {
+    const w = state.width, h = state.height;
+    ctx.save();
+    ctx.strokeStyle = "rgba(151, 190, 177, .105)";
+    ctx.lineWidth = 1;
+    [
+      [.47, .43, .29],
+      [.37, .34, .23],
+      [.26, .24, .17]
+    ].forEach(([width, height, rotation], index) => {
+      ctx.setLineDash(index === 1 ? [2, 7] : []);
+      ctx.beginPath();
+      ctx.ellipse(w * .5, h * .53, w * width, h * height, rotation, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.setLineDash([5, 8]);
+    ctx.strokeStyle = "rgba(211, 183, 123, .16)";
+    for (let lane = 0; lane < 4; lane++) {
+      const y = h * (.22 + lane * .18);
+      ctx.beginPath();
+      ctx.moveTo(w * .13, y);
+      ctx.bezierCurveTo(w * .34, y - h * .11, w * .67, y + h * .11, w * .88, y - h * .03);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(188, 195, 168, .52)";
+    ctx.font = "8px 'DM Mono', monospace";
+    ctx.letterSpacing = "1px";
+    ctx.fillText("WIDOW'S REACH · OUTER SOUNDINGS", w * .04, h * .15);
+    ctx.fillStyle = "rgba(211, 183, 123, .52)";
+    ctx.fillRect(w * .82, h * .9, w * .1, 1);
+    ctx.fillRect(w * .82, h * .9 - 3, 1, 7);
+    ctx.fillRect(w * .92, h * .9 - 3, 1, 7);
+    ctx.font = "7px 'DM Mono', monospace";
+    ctx.fillText("2 NM", w * .85, h * .9 + 12);
+    ctx.restore();
+  }
+
   function getTutorialStationPosition(station) {
-    const radius = Math.min(state.width, state.height) * .23;
+    const radius = Math.min(state.width, state.height) * (state.level === 1 ? .3 : .23);
     const angle = station.bearing * Math.PI / 180;
     return {
       x: state.boat.x + Math.sin(angle) * radius,
@@ -510,6 +560,24 @@
   function drawTutorialStations() {
     const stations = state.tutorial.stations;
     const active = stations[state.tutorial.current];
+    for (let index = 0; index < state.tutorial.current - 1; index++) {
+      const from = getTutorialStationPosition(stations[index]);
+      const to = getTutorialStationPosition(stations[index + 1]);
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(164, 199, 166, .72)";
+      ctx.shadowColor = "rgba(164, 199, 166, .75)";
+      ctx.shadowBlur = state.motionReduced ? 2 : 8;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+      const signalPosition = state.motionReduced ? .5 : (state.elapsed * .45 + index * .29) % 1;
+      ctx.shadowBlur = 7;
+      ctx.fillStyle = "#d3b77b";
+      ctx.beginPath();
+      ctx.arc(from.x + (to.x - from.x) * signalPosition, from.y + (to.y - from.y) * signalPosition, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     if (active) {
       const target = getTutorialStationPosition(active);
       ctx.save();
@@ -542,7 +610,8 @@
         ctx.fillStyle = isActive ? "#e1c47f" : "rgba(190, 195, 168, .75)";
         ctx.font = "7px 'DM Mono', monospace";
         ctx.textAlign = "center";
-        ctx.fillText(`PIN 0${index + 1}`, point.x, point.y + 31);
+        const label = state.level === 0 ? "PIN" : "NODE";
+        ctx.fillText(`${label} 0${index + 1}`, point.x, point.y + 31);
       }
       ctx.restore();
     });
@@ -701,7 +770,7 @@
     station.locked = true;
     tutorial.current += 1;
     tutorial.score += points;
-    tutorial.feedback = `PIN 0${index + 1} SECURED · +${points}`;
+    tutorial.feedback = `${tutorial.beginner ? "PIN" : "NODE"} 0${index + 1} SECURED · +${points}`;
     tutorial.feedbackUntil = now + 2000;
     updateTutorialHud(now);
     if (tutorial.current === tutorial.stations.length) finishTutorial(now);
@@ -711,16 +780,18 @@
   function updateTutorialHud(now) {
     const tutorial = state.tutorial;
     const station = tutorial.stations[tutorial.current];
+    const stationName = tutorial.beginner ? "PIN" : "NODE";
+    const count = tutorial.stations.length;
     document.getElementById("tutorial-score").textContent = String(tutorial.score).padStart(3, "0");
     if (!station) {
-      document.getElementById("tutorial-station").textContent = "ALL PINS SECURED";
-      document.getElementById("tutorial-target").textContent = "CHART 02 OPEN";
+      document.getElementById("tutorial-station").textContent = tutorial.beginner ? "ALL PINS SECURED" : "CIRCUIT COMPLETE";
+      document.getElementById("tutorial-target").textContent = `CHART 0${state.level + 2} OPEN`;
       document.getElementById("tutorial-hint").textContent = tutorial.feedback || "Training complete.";
       document.getElementById("tutorial-beat-readout").textContent = "LOCKS SET";
       document.getElementById("beat-fill").style.width = "100%";
       return;
     }
-    document.getElementById("tutorial-station").textContent = `PIN 0${tutorial.current + 1} / 03`;
+    document.getElementById("tutorial-station").textContent = `${stationName} 0${tutorial.current + 1} / 0${count}`;
     document.getElementById("tutorial-target").textContent = `NEEDLE → ${String(station.bearing).padStart(3, "0")}°`;
     document.getElementById("tutorial-hint").textContent = now < tutorial.feedbackUntil
       ? tutorial.feedback
@@ -744,19 +815,25 @@
     const bonus = Math.ceil(state.timer) * 5;
     state.tutorial.score += bonus;
     state.won = true;
-    state.maxUnlockedLevel = Math.max(state.maxUnlockedLevel, 2);
+    state.maxUnlockedLevel = Math.max(state.maxUnlockedLevel, Math.min(levels.length, state.level + 2));
     saveProgress();
     renderLevels();
-    document.getElementById("tutorial-hint").textContent = `ALL THREE PINS SET · +${bonus} TIME BONUS`;
+    state.tutorial.feedback = `${state.tutorial.beginner ? "ALL THREE PINS" : "FIVE-NODE CIRCUIT"} SET · +${bonus} TIME BONUS`;
+    updateHud();
     updateTutorialHud(now);
-    showMessage("TRAINING COMPLETE", "Three pins set.", `Score ${state.tutorial.score}. Chart 02 — Widow's Reach — is now unlocked.`, "OPEN CHART SELECT", false);
+    const nextChart = levels[state.level + 1];
+    const completion = state.tutorial.beginner
+      ? ["TRAINING COMPLETE", "Three pins set."]
+      : ["CHART 02 COMPLETE", "Circuit connected."];
+    showMessage(completion[0], completion[1], `Score ${state.tutorial.score}. Chart 0${state.level + 2} — ${nextChart.name} — is now unlocked.`, "OPEN CHART SELECT", false);
     document.getElementById("message-action").dataset.goToLevels = "true";
     playSignal([660, 880, 1100]);
   }
 
   function failTutorial() {
     state.won = false;
-    showMessage("TRAINING FAILED", "The tide ran out.", `Score ${state.tutorial.score}. ${state.tutorial.current} of 3 pin locks secured. Reset the exercise and try again.`, "RETRY TUTORIAL", false);
+    const noun = state.tutorial.beginner ? "pin locks" : "nodes";
+    showMessage("LOCKDOWN FAILED", "The tide ran out.", `Score ${state.tutorial.score}. ${state.tutorial.current} of ${state.tutorial.stations.length} ${noun} secured. Reset the chart and try again.`, "RETRY CHART", false);
     playSignal([330, 260]);
   }
 
@@ -823,7 +900,7 @@
     const seconds = Math.floor(state.timer % 60).toString().padStart(2, "0");
     document.getElementById("hud-timer").textContent = `${minutes}:${seconds}`;
     if (state.tutorial.active) {
-      document.getElementById("course-distance").textContent = `${state.tutorial.current}/3`;
+      document.getElementById("course-distance").textContent = `${state.tutorial.current}/${state.tutorial.stations.length}`;
       return;
     }
     const goal = levels[state.level].goal;
@@ -847,6 +924,10 @@
     renderLevels();
     resize();
     window.addEventListener("resize", resize);
+    if ("ResizeObserver" in window) {
+      state.frameObserver = new ResizeObserver(resize);
+      state.frameObserver.observe(gameFrame);
+    }
     document.querySelectorAll("[data-screen]").forEach(button => button.addEventListener("click", () => {
       const target = button.dataset.screen;
       if (target === "play") startLevel(state.level);

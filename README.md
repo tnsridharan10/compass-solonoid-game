@@ -18,6 +18,6 @@ Then visit `http://localhost:8000`.
 - Rotate the azimuth needle with **Q/E** or the HUD −/+ buttons. Match the active pin's bearing within 8°.
 - Fire with **Space** or the HUD button when the beat bar reaches its gold window. Correctly lock all three pins in order before the two-minute timer expires.
 - Earn points for accurate, rhythmic pulses. Misses cost points and coil energy; energy and the pulse cooldown recharge over time.
-- Completing Chart 01 unlocks Chart 02. Progress is saved locally. Later open-water charts use **WASD** or the arrow keys to steer.
+- Completing Chart 01 unlocks Chart 02. Chart 02 expands the map to five distinct magnetic bearings; secure nodes in order to draw a live connection path and unlock the next chart. Progress is saved locally. Later open-water charts use **WASD** or the arrow keys to steer.
 - On touch screens, use the on-screen helm controls and the needle adjustment buttons. **Escape** pauses the voyage.
 - Magnetic buoys pull your vessel off course. Settings for difficulty, sound, and reduced motion are saved locally.
