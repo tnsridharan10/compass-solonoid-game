@@ -354,6 +354,24 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
 .pulse-button.is-miss { border-color: #d58160; color: #e29a82; }
 .pulse-button:disabled { opacity: .45; cursor: not-allowed; }
 .pulse-button kbd { padding: 2px 4px; border-color: currentColor; color: inherit; font-size: 7px; }
+.dash-button {
+  width: 100%;
+  min-height: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 0 8px;
+  border: 1px solid rgba(164, 199, 166, .42);
+  background: rgba(164, 199, 166, .08);
+  color: var(--mint);
+  font: 8px var(--mono);
+  letter-spacing: .08em;
+  cursor: pointer;
+}
+.dash-button kbd { border-color: currentColor; color: inherit; font-size: 7px; }
+.dash-button:disabled { opacity: .45; cursor: not-allowed; }
+.dash-button.is-active { background: var(--mint); color: #11252b; box-shadow: 0 0 14px rgba(164, 199, 166, .35); }
 .compass-widget { display: grid; justify-items: center; gap: 5px; }
 .compass-label { color: var(--muted); font-size: 7px; }
 .compass-face { position: relative; width: 63px; height: 63px; border: 1px solid rgba(218, 198, 145, .5); border-radius: 50%; display: grid; place-items: center; color: var(--brass); font: 8px var(--mono); }

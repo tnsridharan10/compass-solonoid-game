@@ -122,6 +122,7 @@
     keys: new Set(), touch: new Set(), timer: 90, lastTime: 0, elapsed: 0,
     frictionMode: "high", frictionPinIndex: 0, frictionSwitchCooldownUntil: 0,
     frictionTransition: null, frictionFeedback: "", frictionFeedbackUntil: 0, frictionCheckpoint: null,
+    dash: { activeUntil: 0, cooldownUntil: 0, feedbackUntil: 0, feedback: "" },
     storm: {
       active: false, elapsed: 0, nextShift: 12, warning: false,
       declination: 0, fromDeclination: 0, targetDeclination: 0,
@@ -136,6 +137,7 @@
     maxUnlockedLevel: 1, frameObserver: null,
     navigation: { active: false, elapsed: 0, collisionContact: false, lastCollisionAt: 0, feedback: "", feedbackUntil: 0 },
     rhythm: { startedAt: 0, pausedAt: 0, beatInterval: 3200, perfectWindow: 75, goodWindow: 250, score: 0, combo: 0, bestCombo: 0, attempts: 0, perfect: 0, good: 0, misses: 0, qualityTotal: 0, lastGrade: "", lastPoints: 0, resultMessage: "", resultUntil: 0 },
+    rapid: { stationKey: "", until: 0, duration: 7000, feedbackUntil: 0, feedback: "" },
     completion: { active: false, startedAt: 0 },
     tutorial: { active: false, beginner: false, briefing: false, stations: [], current: 0, feedback: "", feedbackUntil: 0 }
   };
@@ -344,6 +346,14 @@
     state.frictionFeedback = "";
     state.frictionFeedbackUntil = 0;
     state.frictionCheckpoint = null;
+    state.dash.activeUntil = 0;
+    state.dash.cooldownUntil = 0;
+    state.dash.feedbackUntil = 0;
+    state.dash.feedback = "";
+    state.rapid.stationKey = "";
+    state.rapid.until = 0;
+    state.rapid.feedbackUntil = 0;
+    state.rapid.feedback = "";
     state.storm.active = index === 3;
     state.storm.elapsed = 0;
     state.storm.nextShift = 12;
@@ -466,6 +476,11 @@
       if (state.frictionSwitchCooldownUntil) state.frictionSwitchCooldownUntil += pausedFor;
       if (state.frictionTransition) state.frictionTransition.startedAt += pausedFor;
       if (state.frictionFeedbackUntil) state.frictionFeedbackUntil += pausedFor;
+      if (state.dash.activeUntil) state.dash.activeUntil += pausedFor;
+      if (state.dash.cooldownUntil) state.dash.cooldownUntil += pausedFor;
+      if (state.dash.feedbackUntil) state.dash.feedbackUntil += pausedFor;
+      if (state.rapid.until) state.rapid.until += pausedFor;
+      if (state.rapid.feedbackUntil) state.rapid.feedbackUntil += pausedFor;
       if (state.storm.lightningUntil) state.storm.lightningUntil += pausedFor;
       if (state.storm.feedbackUntil) state.storm.feedbackUntil += pausedFor;
     }
@@ -1939,6 +1954,99 @@
     document.getElementById("bearing-value").textContent = `${(Math.round(displayedBearing) % 360).toString().padStart(3, "0")}°`;
   }
 
+  function activateDash() {
+    if (state.scene !== "playing") return;
+    const now = performance.now();
+    if (now < state.dash.cooldownUntil) {
+      state.dash.feedback = `DASH RECHARGING · ${((state.dash.cooldownUntil - now) / 1000).toFixed(1)}s`;
+      state.dash.feedbackUntil = now + 1000;
+      updateRigHud(now);
+      return;
+    }
+    if (state.energy < 28) {
+      state.dash.feedback = "DASH NEEDS 28% COIL";
+      state.dash.feedbackUntil = now + 1000;
+      updateRigHud(now);
+      return;
+    }
+    const horizontal = (state.keys.has("ArrowRight") || state.keys.has("d") || state.touch.has("right") ? 1 : 0)
+      - (state.keys.has("ArrowLeft") || state.keys.has("a") || state.touch.has("left") ? 1 : 0);
+    const vertical = (state.keys.has("ArrowDown") || state.keys.has("s") || state.touch.has("down") ? 1 : 0)
+      - (state.keys.has("ArrowUp") || state.keys.has("w") || state.touch.has("up") ? 1 : 0);
+    if (horizontal || vertical) {
+      state.boat.angle = Math.atan2(vertical, horizontal);
+    }
+    state.energy -= 28;
+    state.dash.activeUntil = now + (state.motionReduced ? 260 : 650);
+    state.dash.cooldownUntil = now + 5500;
+    state.dash.feedback = "DASH · RAPID VECTOR";
+    state.dash.feedbackUntil = now + 700;
+    if (state.level === 2) {
+      state.boat.vx = Math.cos(state.boat.angle) * 210;
+      state.boat.vy = Math.sin(state.boat.angle) * 210;
+    } else if (state.level === 3) {
+      state.boat.vx = Math.cos(state.boat.angle) * 190;
+      state.boat.vy = Math.sin(state.boat.angle) * 190;
+    } else {
+      state.boat.speed = Math.max(state.boat.speed, 190);
+    }
+    updateRigHud(now);
+    playSignal([880, 1320]);
+  }
+
+  function updateRapidStationWindow(now) {
+    if (state.level !== 1 && state.level !== 2 && state.level !== 3) return;
+    let key = "", position = null, range = 0;
+    if (state.level === 1) {
+      const station = state.tutorial.stations[state.tutorial.current];
+      if (station) {
+        position = getTutorialStationPosition(station);
+        key = `chart2-${state.tutorial.current}`;
+        range = getNavigationStationRange();
+      }
+    } else if (state.level === 2) {
+      const station = frictionPins[state.frictionPinIndex];
+      if (station) {
+        position = { x: station.x * state.width, y: station.y * state.height };
+        key = `friction-${state.frictionPinIndex}`;
+        range = getFrictionPinRange();
+      }
+    } else if (state.level === 3) {
+      const station = stormStations[state.storm.stationIndex];
+      if (station && isStormPinAccessible()) {
+        position = { x: station.x * state.width, y: station.y * state.height };
+        key = `storm-${state.storm.stationIndex}`;
+        range = Math.max(38, Math.min(48, Math.min(state.width, state.height) * .09));
+      }
+    }
+    if (!position) {
+      if (state.rapid.stationKey) state.rapid.stationKey = "";
+      return;
+    }
+    const distance = Math.hypot(position.x - state.boat.x, position.y - state.boat.y);
+    if (distance <= range) {
+      if (state.rapid.stationKey !== key) {
+        state.rapid.stationKey = key;
+        state.rapid.until = now + state.rapid.duration;
+        state.rapid.feedback = "MAGNETIC WINDOW OPEN · 7s";
+        state.rapid.feedbackUntil = now + 1400;
+      } else if (state.rapid.until && now > state.rapid.until) {
+        state.rapid.stationKey = "";
+        state.rapid.until = 0;
+        state.rapid.feedback = "ACTIVATION WINDOW CLOSED · REPOSITION";
+        state.rapid.feedbackUntil = now + 1800;
+      }
+    } else if (state.rapid.stationKey === key) {
+      state.rapid.stationKey = "";
+      state.rapid.until = 0;
+    }
+  }
+
+  function getRapidWindowRemaining(now) {
+    if (!state.rapid.stationKey || now >= state.rapid.until) return 0;
+    return Math.max(0, state.rapid.until - now);
+  }
+
   function updateRigHud(now) {
     const panel = document.querySelector(".solenoid-panel");
     const cooldownRemaining = Math.max(0, state.cooldownUntil - now);
@@ -1962,6 +2070,18 @@
     button.disabled = !ready;
     button.classList.toggle("is-fired", now < state.pulseFeedbackUntil);
     button.setAttribute("aria-label", ready ? "Fire magnetic pulse with Space" : "Solenoid recharging");
+    const dashButton = document.getElementById("dash-button");
+    const dashCooldown = Math.max(0, state.dash.cooldownUntil - now);
+    dashButton.disabled = state.scene !== "playing" || dashCooldown > 0 || state.energy < 28;
+    dashButton.classList.toggle("is-active", now < state.dash.activeUntil);
+    dashButton.innerHTML = now < state.dash.activeUntil
+      ? "➤ <span>DASH ACTIVE</span><kbd>SHIFT</kbd>"
+      : dashCooldown > 0
+        ? `➤ <span>RECHARGING ${(dashCooldown / 1000).toFixed(1)}s</span><kbd>SHIFT</kbd>`
+        : "➤ <span>DASH</span><kbd>SHIFT</kbd>";
+    dashButton.setAttribute("aria-label", dashCooldown > 0
+      ? `Dash recharging for ${(dashCooldown / 1000).toFixed(1)} seconds`
+      : "Dash with Shift");
   }
 
   function activatePulse() {
@@ -1992,11 +2112,20 @@
       : 0;
     const stationRange = getNavigationStationRange();
     const ready = now >= state.cooldownUntil && state.energy >= 30;
+    const rapidRemaining = getRapidWindowRemaining(now);
+    const requiresRapidWindow = Boolean(
+      (state.level === 1 && stationPosition && stationDistance <= stationRange)
+      || atFrictionPin
+      || atStormPin
+    );
     let grade = timing.grade;
     let reason = timing.offset < 0 ? "TOO EARLY" : "TOO LATE";
     if (!ready) {
       grade = "MISS";
       reason = "COIL RECHARGING";
+    } else if (requiresRapidWindow && rapidRemaining <= 0) {
+      grade = "MISS";
+      reason = "MAGNETIC WINDOW CLOSED · DASH TO RE-ENTER";
     } else if (state.level === 3 && atStormPin && !isStormPinAccessible()) {
       grade = "MISS";
       reason = areStormHazardsActive()
@@ -2066,6 +2195,13 @@
       state.storm.stationIndex += 1;
       state.storm.feedback = `${stormPin.label} SECURED`;
       state.storm.feedbackUntil = now + 1800;
+    }
+    if (requiresRapidWindow && rapidRemaining > 0) {
+      state.rhythm.score += 75;
+      state.rapid.feedback = "RAPID LOCK BONUS · +75";
+      state.rapid.feedbackUntil = now + 1400;
+      state.rapid.stationKey = "";
+      state.rapid.until = 0;
     }
     if (state.tutorial.active) {
       state.boat.speed = 0;
