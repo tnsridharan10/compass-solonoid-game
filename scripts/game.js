@@ -176,7 +176,8 @@
       windAngle: 2.2, windStrength: 18, feedback: "", feedbackUntil: 0,
       collisionContact: false, lastCollisionAt: 0,
       checkpointIndex: 0, checkpoint: null,
-      finalPinIndex: 0, finalCheckpointIndex: 0, finalCheckpoint: null
+      finalPinIndex: 0, finalCheckpointIndex: 0, finalCheckpoint: null,
+      finalRhythmBand: "MODERATE"
     },
     motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
     bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600, cooldownLength: 2600,
@@ -425,6 +426,10 @@
     state.storm.finalPinIndex = 0;
     state.storm.finalCheckpointIndex = 0;
     state.storm.finalCheckpoint = null;
+    state.storm.finalRhythmBand = "MODERATE";
+    state.rhythm.beatInterval = index === 4 ? 3400 : 3200;
+    state.rhythm.perfectWindow = 80;
+    state.rhythm.goodWindow = 270;
     state.storm.nextShift = index === 4 ? 9 : 12;
     const stationBearings = index === 0 ? [45, 135, 225] : index === 1 ? [0, 72, 144, 216, 288] : [];
     state.navigation.active = index === 1;
@@ -1544,6 +1549,35 @@
     return "EXTREME";
   }
 
+  function updateFinalRhythm(now) {
+    if (state.level !== 4) return;
+    const rhythm = state.rhythm;
+    const storm = state.storm;
+    const band = getStormIntensity();
+    if (band === storm.finalRhythmBand) return;
+
+    const settings = band === "EXTREME"
+      ? { beatInterval: 3000, perfectWindow: 65, goodWindow: 210 }
+      : { beatInterval: 3200, perfectWindow: 75, goodWindow: 235 };
+    const previousInterval = rhythm.beatInterval;
+    if (rhythm.startedAt && previousInterval > 0) {
+      const elapsed = Math.max(0, now - rhythm.startedAt);
+      const cycle = Math.floor(elapsed / previousInterval);
+      const phase = elapsed % previousInterval;
+      const adjustedElapsed = cycle * settings.beatInterval +
+        phase / previousInterval * settings.beatInterval;
+      rhythm.startedAt = now - adjustedElapsed;
+    }
+
+    rhythm.beatInterval = settings.beatInterval;
+    rhythm.perfectWindow = settings.perfectWindow;
+    rhythm.goodWindow = settings.goodWindow;
+    storm.finalRhythmBand = band;
+    storm.feedback = `${band} STORM · RHYTHM ACCELERATED`;
+    storm.feedbackUntil = now + 2400;
+    playSignal(band === "EXTREME" ? [280, 210, 165] : [280, 210]);
+  }
+
   function isStormHazardWarning() {
     const phase = getStormHazardPhase();
     if (state.level === 4) return phase >= 3 && phase < 6;
@@ -1597,6 +1631,7 @@
     if (!state.storm.active || !isStormChart()) return;
     const storm = state.storm;
     storm.elapsed += dt;
+    updateFinalRhythm(now);
     if (!storm.warning && storm.elapsed >= storm.nextShift - 3) {
       storm.warning = true;
       storm.feedback = "STORM WARNING · DECLINATION SHIFT INBOUND";
@@ -2731,6 +2766,12 @@
     const timingConsole = document.querySelector(".timing-console");
     const beatTrack = document.getElementById("beat-track");
     const readout = document.getElementById("tutorial-beat-readout");
+    const goodSpan = rhythm.goodWindow / rhythm.beatInterval * 100;
+    const perfectSpan = rhythm.perfectWindow / rhythm.beatInterval * 100;
+    beatTrack.style.setProperty("--rhythm-good-left", `${50 - goodSpan}%`);
+    beatTrack.style.setProperty("--rhythm-good-width", `${goodSpan * 2}%`);
+    beatTrack.style.setProperty("--rhythm-perfect-left", `${50 - perfectSpan}%`);
+    beatTrack.style.setProperty("--rhythm-perfect-width", `${perfectSpan * 2}%`);
     let timing = null;
     if (!rhythm.startedAt) {
       readout.textContent = "START TO BEGIN";

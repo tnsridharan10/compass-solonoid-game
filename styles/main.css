@@ -266,8 +266,8 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
 .storm-warning span { display: block; margin-top: 3px; color: #d8c3ab; font-size: 7px; letter-spacing: .08em; }
 @keyframes storm-warning-pulse { to { border-color: #f0b28e; box-shadow: 0 0 24px rgba(213, 129, 96, .48); } }
 .beat-track { position: relative; height: 4px; margin-top: 7px; overflow: hidden; background: rgba(218, 223, 195, .13); }
-.beat-track:before { position: absolute; z-index: 1; top: 0; bottom: 0; left: 43%; width: 14%; content: ""; background: rgba(164, 199, 166, .43); }
-.beat-track:after { position: absolute; z-index: 1; top: 0; bottom: 0; left: 47.7%; width: 4.6%; content: ""; background: rgba(211, 183, 123, .58); }
+.beat-track:before { position: absolute; z-index: 1; top: 0; bottom: 0; left: var(--rhythm-good-left, 43%); width: var(--rhythm-good-width, 14%); content: ""; background: rgba(164, 199, 166, .43); }
+.beat-track:after { position: absolute; z-index: 1; top: 0; bottom: 0; left: var(--rhythm-perfect-left, 47.7%); width: var(--rhythm-perfect-width, 4.6%); content: ""; background: rgba(211, 183, 123, .58); }
 .beat-track > span { position: relative; z-index: 2; display: block; width: 0; height: 100%; background: var(--brass); transition: width .06s linear; }
 .beat-track > i { position: absolute; z-index: 3; top: -1px; bottom: -1px; left: 50%; width: 1px; background: #e8dfc7; }
 .beat-track.is-on-beat:before { background: rgba(164, 199, 166, .85); box-shadow: 0 0 8px var(--mint); }
