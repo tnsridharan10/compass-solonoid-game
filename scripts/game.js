@@ -23,21 +23,27 @@
   ];
   const frictionZones = [
     { type: "high", x: .36, y: .77, radiusX: .14, radiusY: .15, label: "HIGH FRICTION" },
-    { type: "zero", x: .48, y: .61, radiusX: .16, radiusY: .15, label: "ZERO FRICTION" },
-    { type: "high", x: .62, y: .45, radiusX: .15, radiusY: .14, label: "HIGH FRICTION" },
-    { type: "zero", x: .68, y: .28, radiusX: .14, radiusY: .13, label: "ZERO FRICTION" }
+    { type: "zero", x: .48, y: .64, radiusX: .15, radiusY: .14, label: "ZERO FRICTION" },
+    { type: "high", x: .66, y: .51, radiusX: .15, radiusY: .14, label: "HIGH FRICTION" },
+    { type: "zero", x: .72, y: .38, radiusX: .14, radiusY: .12, label: "ZERO FRICTION" },
+    { type: "high", x: .73, y: .29, radiusX: .14, radiusY: .12, label: "HIGH FRICTION" },
+    { type: "zero", x: .52, y: .23, radiusX: .15, radiusY: .12, label: "ZERO FRICTION" }
   ];
   const frictionPins = [
     { x: .35, y: .81, mode: "high", bearing: 20, label: "ANCHOR PIN" },
-    { x: .48, y: .61, mode: "zero", bearing: 25, label: "DRIFT PIN" },
-    { x: .64, y: .45, mode: "high", bearing: 10, label: "ANCHOR PIN" },
-    { x: .69, y: .28, mode: "zero", bearing: 0, label: "DRIFT PIN" }
+    { x: .48, y: .64, mode: "zero", bearing: 35, label: "DRIFT PIN" },
+    { x: .66, y: .51, mode: "high", bearing: 15, label: "ANCHOR PIN" },
+    { x: .72, y: .38, mode: "zero", bearing: 0, label: "DRIFT PIN" },
+    { x: .73, y: .3, mode: "high", bearing: 300, label: "ANCHOR PIN" },
+    { x: .51, y: .23, mode: "zero", bearing: 55, label: "DRIFT PIN" }
   ];
   const frictionGates = [
     { y: .69, start: .16, end: .85, opening: [.27, .48], mode: "high" },
-    { y: .55, start: .16, end: .85, opening: [.4, .58], mode: "zero" },
-    { y: .4, start: .16, end: .85, opening: [.58, .75], mode: "high" },
-    { y: .23, start: .16, end: .85, opening: [.62, .79], mode: "zero" }
+    { y: .55, start: .16, end: .85, opening: [.56, .68], mode: "zero" },
+    { y: .43, start: .16, end: .85, opening: [.6, .77], mode: "high" },
+    { y: .34, start: .16, end: .85, opening: [.65, .8], mode: "zero" },
+    { y: .24, start: .16, end: .85, opening: [.45, .65], mode: "high" },
+    { y: .19, start: .16, end: .85, opening: [.54, .74], mode: "zero" }
   ];
   const slidingObjects = [
     { x: .52, y: .63, travelX: .035, travelY: .012, rate: .82, phase: .4, radius: 13, clearMode: "zero", clearOffsetX: .15, label: "DRIFT SLED" },
@@ -91,7 +97,7 @@
     boat: { x: 0, y: 0, angle: -Math.PI / 4, speed: 0, vx: 0, vy: 0 },
     keys: new Set(), touch: new Set(), timer: 90, lastTime: 0, elapsed: 0,
     frictionMode: "high", frictionPinIndex: 0, frictionSwitchCooldownUntil: 0,
-    frictionTransition: null, frictionFeedback: "", frictionFeedbackUntil: 0,
+    frictionTransition: null, frictionFeedback: "", frictionFeedbackUntil: 0, frictionCheckpoint: null,
     motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
     bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600, cooldownLength: 2600,
     pulseStartedAt: 0, pulseGrade: "", fieldDisruptedUntil: 0, pulseFeedbackUntil: 0,
@@ -305,6 +311,7 @@
     state.frictionTransition = null;
     state.frictionFeedback = "";
     state.frictionFeedbackUntil = 0;
+    state.frictionCheckpoint = null;
     const stationBearings = index === 0 ? [45, 135, 225] : index === 1 ? [0, 72, 144, 216, 288] : [];
     state.navigation.active = index === 1;
     state.navigation.elapsed = 0;
@@ -327,6 +334,16 @@
     state.fieldDisruptedUntil = 0;
     state.pulseFeedbackUntil = 0;
     setBoatAtStart();
+    if (index === 2) {
+      state.frictionCheckpoint = {
+        x: state.boat.x,
+        y: state.boat.y,
+        angle: state.boat.angle,
+        mode: state.frictionMode,
+        pinIndex: 0,
+        label: "START"
+      };
+    }
     if (state.tutorial.active) {
       state.bearing = 0;
       if (index === 0) {
@@ -337,17 +354,21 @@
     }
     updateBearingHud();
     document.getElementById("hud-level").textContent = `0${index + 1} / ${levels[index].name.toUpperCase()}`;
-    document.getElementById("hud-timer-label").textContent = state.tutorial.active ? state.tutorial.beginner ? "TRAINING TIME" : "LOCKDOWN TIMER" : "TIME TO TIDE";
+    document.getElementById("hud-timer-label").textContent = state.tutorial.active
+      ? state.tutorial.beginner ? "TRAINING TIME" : "LOCKDOWN TIMER"
+      : index === 2 ? "FRICTION RUN" : "TIME TO TIDE";
     document.getElementById("tutorial-card").hidden = !state.tutorial.active;
     document.getElementById("game-screen").classList.toggle("tutorial-active", state.tutorial.active);
-    document.getElementById("puzzle-mode").textContent = state.tutorial.beginner ? "BEGINNER TRAINING" : "FIVE-NODE LINK";
+    document.getElementById("puzzle-mode").textContent = state.tutorial.beginner
+      ? "BEGINNER TRAINING" : index === 2 ? "SIX-PIN FRICTION" : "FIVE-NODE LINK";
     document.getElementById("course-label").textContent = state.tutorial.active
-      ? "NODES LINKED" : index === 2 ? "FRICTION PIN CIRCUIT" : "COURSE TO HARBOR";
+      ? "NODES LINKED" : index === 2 ? "SIX-PIN FRICTION RUN" : "COURSE TO HARBOR";
     document.getElementById("course-hint").textContent = state.navigation.active
       ? "Steer to the active node"
       : state.tutorial.active ? `Lock all ${stationBearings.length} in order` : "Keep to the marked channel";
     document.getElementById("physics-indicator").hidden = state.level !== 2;
     document.getElementById("friction-toggle").hidden = state.level !== 2;
+    document.getElementById("checkpoint-indicator").hidden = state.level !== 2;
     document.getElementById("game-message").hidden = true;
     showScreen("play");
     state.lastTime = performance.now();
@@ -424,6 +445,24 @@
       renderLevels();
     }
     const nextChart = levels[(state.level + 1) % levels.length];
+    if (won && state.level === 2) {
+      const accuracy = state.rhythm.attempts
+        ? Math.round(state.rhythm.qualityTotal / state.rhythm.attempts)
+        : 100;
+      const baseScore = state.rhythm.score;
+      const speedBonus = Math.ceil(state.timer) * 10;
+      const accuracyBonus = accuracy * 12;
+      state.rhythm.score += speedBonus + accuracyBonus;
+      state.completion.active = true;
+      state.completion.startedAt = performance.now();
+      updateHud();
+      updateRigHud(state.completion.startedAt);
+      showMessage("CHART 03 COMPLETE", "Six friction pins secured.", `The Blackwater Cut is clear. Chart 04 — ${nextChart.name} — is now unlocked.`, "VIEW CHART SELECT", false);
+      presentResults(accuracy, baseScore, speedBonus, accuracyBonus, "CHART 04 OPEN", "SIX PINS SET · FRICTION CIRCUIT COMPLETE", "Chart 03 results");
+      document.getElementById("message-action").dataset.goToLevels = "true";
+      playSignal([660, 880, 1100, 1320]);
+      return;
+    }
     const successCopy = won
       ? state.level + 1 < levels.length
         ? `Your crew is safely ashore. Chart 0${state.level + 2} — ${nextChart.name} — is unlocked.`
@@ -756,6 +795,64 @@
     }));
   }
 
+  function recordFrictionCheckpoint(pinIndex, now) {
+    const checkpointNumber = pinIndex / 2;
+    const pin = frictionPins[pinIndex - 1];
+    state.frictionCheckpoint = {
+      x: pin.x * state.width,
+      y: pin.y * state.height,
+      angle: state.boat.angle,
+      mode: state.frictionMode,
+      pinIndex,
+      label: `CHECKPOINT 0${checkpointNumber}`
+    };
+    state.rhythm.score += 100;
+    state.frictionFeedback = `${state.frictionCheckpoint.label} SECURED · +100`;
+    state.frictionFeedbackUntil = now + 2200;
+  }
+
+  function recoverAtFrictionCheckpoint(now) {
+    const checkpoint = state.frictionCheckpoint;
+    if (!checkpoint) {
+      endGame(false);
+      return;
+    }
+    state.timer = Math.max(0, state.timer - 8);
+    state.rhythm.score = Math.max(0, state.rhythm.score - 100);
+    state.energy = Math.max(35, state.energy - 18);
+    state.boat.x = checkpoint.x;
+    state.boat.y = checkpoint.y;
+    state.boat.angle = checkpoint.angle;
+    state.boat.speed = 0;
+    state.boat.vx = 0;
+    state.boat.vy = 0;
+    state.frictionMode = checkpoint.mode;
+    state.frictionPinIndex = checkpoint.pinIndex;
+    state.frictionTransition = null;
+    state.frictionSwitchCooldownUntil = 0;
+    state.cooldownUntil = 0;
+    state.fieldDisruptedUntil = 0;
+    state.frictionFeedback = `${checkpoint.label} RETURN · -8s · -100`;
+    state.frictionFeedbackUntil = now + 2200;
+    state.pulseStartedAt = now;
+    state.pulseGrade = "MISS";
+    if (state.timer <= 0) {
+      endGame(false);
+      return;
+    }
+    updateHud();
+    updateRigHud(now);
+    playSignal([330, 550]);
+  }
+
+  function handleCollisionFailure(now) {
+    if (state.level === 2) {
+      recoverAtFrictionCheckpoint(now);
+      return;
+    }
+    endGame(false);
+  }
+
   function switchFrictionMode() {
     if (state.scene !== "playing" || state.level !== 2) return;
     const now = performance.now();
@@ -794,30 +891,33 @@
 
   function getFrictionHint(now) {
     if (now < state.frictionFeedbackUntil) return state.frictionFeedback;
+    const pinCount = String(frictionPins.length).padStart(2, "0");
     if (state.frictionPinIndex < frictionPins.length) {
       const station = frictionPins[state.frictionPinIndex];
       const distance = Math.hypot(station.x * state.width - state.boat.x, station.y * state.height - state.boat.y);
       if (distance <= getFrictionPinRange()) {
         if (!isFrictionModeReady(station.mode, now)) return `PIN LOCKED · F FOR ${station.mode.toUpperCase()}`;
-        return `PIN 0${state.frictionPinIndex + 1}/04 · ALIGN ${String(station.bearing).padStart(3, "0")}°`;
+        return `PIN 0${state.frictionPinIndex + 1}/${pinCount} · ALIGN ${String(station.bearing).padStart(3, "0")}°`;
       }
-      return `NEXT PIN 0${state.frictionPinIndex + 1}/04 · ${station.mode.toUpperCase()} · ${String(station.bearing).padStart(3, "0")}°`;
+      return `NEXT PIN 0${state.frictionPinIndex + 1}/${pinCount} · ${station.mode.toUpperCase()} · ${String(station.bearing).padStart(3, "0")}°`;
     }
     const nextGate = frictionGates.find(gate => state.boat.y > gate.y * state.height);
     if (nextGate) {
       return isFrictionModeReady(nextGate.mode, now)
-        ? `GATE ${frictionGates.indexOf(nextGate) + 1}/04 · FOLLOW OPENING`
+        ? `GATE ${frictionGates.indexOf(nextGate) + 1}/${pinCount} · FOLLOW OPENING`
         : `F FOR ${nextGate.mode.toUpperCase()} GATE`;
     }
-    return "ALL FOUR PINS SET · HARBOR AHEAD";
+    return `ALL ${pinCount} PINS SET · HARBOR AHEAD`;
   }
 
   function updateFrictionHud(now) {
     const indicator = document.getElementById("physics-indicator");
     const button = document.getElementById("friction-toggle");
+    const checkpointIndicator = document.getElementById("checkpoint-indicator");
     if (state.level !== 2) {
       indicator.hidden = true;
       button.hidden = true;
+      checkpointIndicator.hidden = true;
       return;
     }
     const mode = state.frictionMode;
@@ -831,6 +931,11 @@
     indicator.classList.remove("is-open");
     indicator.textContent = `${modeLabel} · ${zone.type === "open" ? zone.label : `${zone.type.toUpperCase()} PATCH`}`;
     button.hidden = false;
+    checkpointIndicator.hidden = false;
+    const checkpointNumber = state.frictionCheckpoint ? state.frictionCheckpoint.pinIndex / 2 : 0;
+    checkpointIndicator.textContent = checkpointNumber
+      ? `CHECKPOINT · ${String(checkpointNumber).padStart(2, "0")}/02`
+      : "CHECKPOINT · START";
     button.disabled = state.scene !== "playing" || cooldown > 0 || inTransition;
     button.classList.toggle("is-high", mode === "high");
     button.classList.toggle("is-zero", mode === "zero");
@@ -1468,6 +1573,9 @@
       state.frictionPinIndex += 1;
       state.frictionFeedback = `${frictionPin.label} SET · ${frictionPin.mode.toUpperCase()} GATE OPEN`;
       state.frictionFeedbackUntil = now + 1800;
+      if (state.frictionPinIndex === 2 || state.frictionPinIndex === 4) {
+        recordFrictionCheckpoint(state.frictionPinIndex, now);
+      }
     }
     if (state.tutorial.active) {
       state.boat.speed = 0;
@@ -1626,6 +1734,27 @@
         : "Set bearing within 8° · aim for Perfect or Good";
   }
 
+  function presentResults(accuracy, baseScore, speedBonus, accuracyBonus, unlockLabel, completionText, chartLabel) {
+    const resultTime = Math.max(0, Math.ceil(state.timer));
+    document.getElementById("results-score").textContent = String(state.rhythm.score).padStart(5, "0");
+    document.getElementById("results-time").textContent = `${String(Math.floor(resultTime / 60)).padStart(2, "0")}:${String(resultTime % 60).padStart(2, "0")}`;
+    document.getElementById("results-accuracy").textContent = `${accuracy}%`;
+    document.getElementById("results-base-score").textContent = String(baseScore).padStart(5, "0");
+    document.getElementById("results-speed-bonus").textContent = `+${speedBonus}`;
+    document.getElementById("results-accuracy-bonus").textContent = `+${accuracyBonus}`;
+    document.getElementById("results-combo").textContent = String(state.rhythm.bestCombo).padStart(2, "0");
+    document.getElementById("results-grades").textContent = `${state.rhythm.perfect} PERFECT · ${state.rhythm.good} GOOD · ${state.rhythm.misses} MISS`;
+    document.getElementById("results-unlock-label").textContent = unlockLabel;
+    document.getElementById("results-completion").textContent = completionText;
+    const resultsPanel = document.getElementById("results-panel");
+    resultsPanel.setAttribute("aria-label", chartLabel);
+    resultsPanel.hidden = false;
+    document.getElementById("game-message").classList.add("results-mode");
+    resultsPanel.classList.remove("is-revealing");
+    void resultsPanel.offsetWidth;
+    resultsPanel.classList.add("is-revealing");
+  }
+
   function finishTutorial(now) {
     const isChartTwo = state.level === 1;
     const accuracy = state.rhythm.attempts
@@ -1652,21 +1781,7 @@
       state.completion.active = true;
       state.completion.startedAt = now;
       showMessage("CHART 02 COMPLETE", "Five pins locked.", `The circuit is secure. Chart 03 — ${nextChart.name} — is now unlocked.`, "VIEW CHART SELECT", false);
-      const resultTime = Math.max(0, Math.ceil(state.timer));
-      document.getElementById("results-score").textContent = String(state.rhythm.score).padStart(5, "0");
-      document.getElementById("results-time").textContent = `${String(Math.floor(resultTime / 60)).padStart(2, "0")}:${String(resultTime % 60).padStart(2, "0")}`;
-      document.getElementById("results-accuracy").textContent = `${accuracy}%`;
-      document.getElementById("results-base-score").textContent = String(baseScore).padStart(5, "0");
-      document.getElementById("results-speed-bonus").textContent = `+${speedBonus}`;
-      document.getElementById("results-accuracy-bonus").textContent = `+${accuracyBonus}`;
-      document.getElementById("results-combo").textContent = String(state.rhythm.bestCombo).padStart(2, "0");
-      document.getElementById("results-grades").textContent = `${state.rhythm.perfect} PERFECT · ${state.rhythm.good} GOOD · ${state.rhythm.misses} MISS`;
-      const resultsPanel = document.getElementById("results-panel");
-      resultsPanel.hidden = false;
-      document.getElementById("game-message").classList.add("results-mode");
-      resultsPanel.classList.remove("is-revealing");
-      void resultsPanel.offsetWidth;
-      resultsPanel.classList.add("is-revealing");
+      presentResults(accuracy, baseScore, speedBonus, accuracyBonus, "CHART 03 OPEN", "FIVE PINS LOCKED", "Chart 02 results");
       document.getElementById("message-action").dataset.goToLevels = "true";
       playSignal([660, 880, 1100, 1320]);
       return;
@@ -1807,24 +1922,36 @@
           state.frictionFeedbackUntil = now + 1300;
         } else {
           const margin = 30;
-          if (boat.x < margin || boat.x > state.width - margin || boat.y < margin || boat.y > state.height - margin) { endGame(false); return; }
+          if (boat.x < margin || boat.x > state.width - margin || boat.y < margin || boat.y > state.height - margin) { handleCollisionFailure(now); return; }
           const normalizedY = boat.y / state.height;
           const leftShore = shorelineX(shorelines.left, normalizedY) * state.width;
           const rightShore = shorelineX(shorelines.right, normalizedY) * state.width;
-          if (boat.x < leftShore + 8 || boat.x > rightShore - 8) { endGame(false); return; }
+          if (boat.x < leftShore + 8 || boat.x > rightShore - 8) { handleCollisionFailure(now); return; }
           for (const [x, y] of level.rocks) {
-            if (Math.hypot(boat.x - x * state.width, boat.y - y * state.height) < 19) { endGame(false); return; }
+            if (Math.hypot(boat.x - x * state.width, boat.y - y * state.height) < 19) { handleCollisionFailure(now); return; }
           }
           const islandScale = Math.min(state.width, state.height);
           for (const island of islands) {
             const islandX = island.x * state.width, islandY = island.y * state.height;
-            if (Math.hypot(boat.x - islandX, boat.y - islandY) < island.radius * islandScale * .76 + 8) { endGame(false); return; }
+            if (Math.hypot(boat.x - islandX, boat.y - islandY) < island.radius * islandScale * .76 + 8) { handleCollisionFailure(now); return; }
           }
         }
       }
     }
     const goalX = level.goal[0] * state.width, goalY = level.goal[1] * state.height;
-    if (Math.hypot(boat.x - goalX, boat.y - goalY) < 24) { endGame(true); return; }
+    if (Math.hypot(boat.x - goalX, boat.y - goalY) < 24) {
+      if (state.level === 2 && state.frictionPinIndex < frictionPins.length) {
+        state.frictionFeedback = `HARBOR SEALED · SET PIN 0${state.frictionPinIndex + 1}`;
+        state.frictionFeedbackUntil = now + 1800;
+        boat.x = goalX;
+        boat.y = goalY + 28;
+        boat.vx = 0;
+        boat.vy = 0;
+      } else {
+        endGame(true);
+        return;
+      }
+    }
     updateHud();
     updateRigHud(now);
   }
@@ -1850,6 +1977,7 @@
     } else {
       document.getElementById("physics-indicator").hidden = true;
       document.getElementById("friction-toggle").hidden = true;
+      document.getElementById("checkpoint-indicator").hidden = true;
     }
     updateBearingHud();
   }
