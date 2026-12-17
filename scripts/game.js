@@ -24,7 +24,7 @@
     width: 0, height: 0, dpr: 1, scene: "menu", level: 0,
     boat: { x: 0, y: 0, angle: -Math.PI / 4, speed: 0 },
     keys: new Set(), touch: new Set(), timer: 90, lastTime: 0, elapsed: 0,
-    motionReduced: false, sound: true, difficulty: "standard", won: false
+    motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null
   };
   const storageKey = "azimuth-settings";
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -78,6 +78,31 @@
     button.setAttribute("aria-label", state.sound ? "Mute sound" : "Enable sound");
   }
 
+  function playSignal(frequencies) {
+    if (!state.sound || typeof window.AudioContext !== "function") return;
+    try {
+      state.audioContext = state.audioContext || new window.AudioContext();
+      if (state.audioContext.state === "suspended") state.audioContext.resume();
+      const start = state.audioContext.currentTime;
+      frequencies.forEach((frequency, index) => {
+        const onset = start + index * .17;
+        const oscillator = state.audioContext.createOscillator();
+        const gain = state.audioContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(.0001, onset);
+        gain.gain.exponentialRampToValueAtTime(.05, onset + .025);
+        gain.gain.exponentialRampToValueAtTime(.0001, onset + .15);
+        oscillator.connect(gain);
+        gain.connect(state.audioContext.destination);
+        oscillator.start(onset);
+        oscillator.stop(onset + .16);
+      });
+    } catch (error) {
+      console.warn("Azimuth signal tone could not be played.", error);
+    }
+  }
+
   function showScreen(name) {
     Object.keys(screens).forEach(key => { screens[key].hidden = key !== name; });
     state.scene = name === "play" ? "playing" : name;
@@ -121,6 +146,7 @@
     showScreen("play");
     state.scene = "playing";
     state.lastTime = performance.now();
+    playSignal([660, 880]);
   }
 
   function pauseGame() {
@@ -143,6 +169,7 @@
     state.won = won;
     showMessage(won ? "PASSAGE COMPLETE" : "VOYAGE LOST", won ? "Harbor in sight" : "The sea has claimed the passage", won ? "Your crew is safely ashore. The next chart is ready when you are." : "The channel is unforgiving. Plot a new course and try again.", won ? "SAIL NEXT CHART" : "RETRY CHART", false);
     document.getElementById("message-action").dataset.resumable = "false";
+    playSignal(won ? [880, 1100, 1320] : [330, 260]);
   }
 
   function resizeChart() {
