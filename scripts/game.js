@@ -1,0 +1,395 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+  const loadingScreen = document.getElementById("loading-screen");
+  const loadingProgress = document.getElementById("loading-progress");
+  const screens = {
+    menu: document.getElementById("main-menu"),
+    levels: document.getElementById("levels-screen"),
+    instructions: document.getElementById("instructions-screen"),
+    settings: document.getElementById("settings-screen"),
+    play: document.getElementById("game-screen")
+  };
+  const levels = [
+    { name: "North Channel", region: "PUGET SOUND · 01", difficulty: "CALM WATERS", start: [0.12, 0.79], goal: [0.87, 0.2], rocks: [[.39,.65],[.53,.39],[.7,.51]], buoys: [[.55,.59],[.28,.32]] },
+    { name: "Widow's Reach", region: "SALISH SEA · 02", difficulty: "CROSS-CURRENT", start: [.13,.82], goal: [.84,.18], rocks: [[.29,.62],[.42,.43],[.55,.68],[.73,.39]], buoys: [[.33,.31],[.67,.59],[.51,.27]] },
+    { name: "Blackwater Cut", region: "OUTER COAST · 03", difficulty: "HEAVY ANOMALY", start: [.12,.84], goal: [.86,.17], rocks: [[.27,.68],[.39,.47],[.53,.71],[.63,.37],[.76,.58]], buoys: [[.34,.3],[.58,.53],[.76,.28]] },
+    { name: "The Narrows", region: "COLUMBIA BAR · 04", difficulty: "TIGHT CHANNEL", start: [.12,.19], goal: [.88,.83], rocks: [[.35,.24],[.44,.43],[.56,.59],[.68,.78]], buoys: [[.4,.72],[.58,.32]] },
+    { name: "Dead Reckoning", region: "CAPE FLATTERY · 05", difficulty: "NO SAFE BEARING", start: [.12,.78], goal: [.88,.22], rocks: [[.3,.55],[.43,.28],[.53,.68],[.67,.39],[.76,.62]], buoys: [[.24,.3],[.49,.47],[.73,.25],[.64,.77]] },
+    { name: "Last Light", region: "OPEN PACIFIC · 06", difficulty: "FINAL PASSAGE", start: [.14,.18], goal: [.87,.82], rocks: [[.3,.38],[.43,.67],[.52,.3],[.64,.52],[.76,.69]], buoys: [[.25,.68],[.45,.44],[.68,.29],[.76,.59]] }
+  ];
+  const state = {
+    width: 0, height: 0, dpr: 1, scene: "menu", level: 0,
+    boat: { x: 0, y: 0, angle: -Math.PI / 4, speed: 0 },
+    keys: new Set(), touch: new Set(), timer: 90, lastTime: 0, elapsed: 0,
+    motionReduced: false, sound: true, difficulty: "standard", won: false
+  };
+  const storageKey = "azimuth-settings";
+  const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.width = rect.width;
+    state.height = rect.height;
+    canvas.width = Math.round(rect.width * state.dpr);
+    canvas.height = Math.round(rect.height * state.dpr);
+    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    if (state.scene === "playing" && state.boat.x === 0) setBoatAtStart();
+  }
+
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      state.sound = saved.sound !== false;
+      state.motionReduced = saved.motionReduced === true || reducedMotionQuery.matches;
+      state.difficulty = ["calm", "standard", "rough"].includes(saved.difficulty) ? saved.difficulty : "standard";
+    } catch (error) {
+      console.warn("Azimuth settings could not be loaded.", error);
+    }
+    document.getElementById("sound-setting").checked = state.sound;
+    document.getElementById("motion-setting").checked = state.motionReduced;
+    document.getElementById("difficulty").value = state.difficulty;
+    updateSoundButton();
+  }
+
+  function saveSettings() {
+    const settings = {
+      sound: document.getElementById("sound-setting").checked,
+      motionReduced: document.getElementById("motion-setting").checked,
+      difficulty: document.getElementById("difficulty").value
+    };
+    state.sound = settings.sound;
+    state.motionReduced = settings.motionReduced || reducedMotionQuery.matches;
+    state.difficulty = settings.difficulty;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(settings));
+    } catch (error) {
+      console.warn("Azimuth settings could not be saved.", error);
+    }
+    updateSoundButton();
+  }
+
+  function updateSoundButton() {
+    const button = document.getElementById("sound-toggle");
+    button.classList.toggle("is-muted", !state.sound);
+    button.setAttribute("aria-label", state.sound ? "Mute sound" : "Enable sound");
+  }
+
+  function showScreen(name) {
+    Object.keys(screens).forEach(key => { screens[key].hidden = key !== name; });
+    state.scene = name === "play" ? "playing" : name;
+    if (name === "play") {
+      document.getElementById("game-message").hidden = true;
+      if (state.boat.x === 0 || state.won) startLevel(state.level);
+    }
+  }
+
+  function renderLevels() {
+    const grid = document.getElementById("level-grid");
+    grid.replaceChildren();
+    levels.forEach((level, index) => {
+      const button = document.createElement("button");
+      button.className = "level-card";
+      button.type = "button";
+      button.innerHTML = `<span class="level-index">CHART 0${index + 1}</span><strong>${level.name}</strong><small>${level.region}</small>`;
+      button.addEventListener("click", () => {
+        state.level = index;
+        startLevel(index);
+      });
+      grid.append(button);
+    });
+  }
+
+  function setBoatAtStart() {
+    const level = levels[state.level];
+    state.boat.x = level.start[0] * state.width;
+    state.boat.y = level.start[1] * state.height;
+    state.boat.angle = Math.atan2((level.goal[1] - level.start[1]) * state.height, (level.goal[0] - level.start[0]) * state.width);
+    state.boat.speed = 0;
+  }
+
+  function startLevel(index) {
+    state.level = index;
+    state.timer = state.difficulty === "calm" ? 120 : state.difficulty === "rough" ? 65 : 90;
+    state.won = false;
+    setBoatAtStart();
+    document.getElementById("hud-level").textContent = `0${index + 1} / ${levels[index].name.toUpperCase()}`;
+    document.getElementById("game-message").hidden = true;
+    showScreen("play");
+    state.scene = "playing";
+    state.lastTime = performance.now();
+  }
+
+  function pauseGame() {
+    if (state.scene !== "playing") return;
+    state.scene = "paused";
+    showMessage("VOYAGE PAUSED", "Hold position", "The chart room is standing by.", "▶  RESUME VOYAGE", true);
+  }
+
+  function showMessage(kicker, title, copy, action, resumable) {
+    document.getElementById("message-kicker").textContent = kicker;
+    document.getElementById("message-title").textContent = title;
+    document.getElementById("message-copy").textContent = copy;
+    document.getElementById("message-action").innerHTML = `<span>▶</span> ${action.replace(/^▶\s*/, "")}`;
+    document.getElementById("message-action").dataset.resumable = String(resumable);
+    document.getElementById("game-message").hidden = false;
+    state.scene = "paused";
+  }
+
+  function endGame(won) {
+    state.won = won;
+    showMessage(won ? "PASSAGE COMPLETE" : "VOYAGE LOST", won ? "Harbor in sight" : "The sea has claimed the passage", won ? "Your crew is safely ashore. The next chart is ready when you are." : "The channel is unforgiving. Plot a new course and try again.", won ? "SAIL NEXT CHART" : "RETRY CHART", false);
+    document.getElementById("message-action").dataset.resumable = "false";
+  }
+
+  function resizeChart() {
+    const w = state.width, h = state.height;
+    ctx.clearRect(0, 0, w, h);
+    const gradient = ctx.createLinearGradient(0, 0, w, h);
+    gradient.addColorStop(0, "#0b3038");
+    gradient.addColorStop(.55, "#0a2935");
+    gradient.addColorStop(1, "#071f2b");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    drawGrid();
+    drawCoastlines();
+    drawChartDetails();
+    if (state.scene === "playing" || state.scene === "paused") drawLevel();
+  }
+
+  function drawGrid() {
+    const w = state.width, h = state.height, spacing = Math.max(42, Math.round(w / 18));
+    ctx.save();
+    ctx.strokeStyle = "rgba(172, 190, 164, .075)";
+    ctx.lineWidth = 1;
+    for (let x = (w * .03) % spacing; x < w; x += spacing) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = (h * .02) % spacing; y < h; y += spacing) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+    ctx.setLineDash([2, 8]);
+    ctx.strokeStyle = "rgba(175, 194, 168, .09)";
+    for (let i = 0; i < 7; i++) {
+      const cx = w * (.12 + i * .15), cy = h * (.13 + (i % 3) * .28);
+      ctx.beginPath(); ctx.ellipse(cx, cy, w * .12, h * .09, -.35, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawCoastlines() {
+    const w = state.width, h = state.height;
+    ctx.save();
+    ctx.fillStyle = "rgba(155, 151, 111, .14)";
+    ctx.strokeStyle = "rgba(192, 181, 132, .48)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(w * .24, 0); ctx.bezierCurveTo(w * .19, h * .1, w * .35, h * .12, w * .3, h * .23);
+    ctx.bezierCurveTo(w * .25, h * .32, w * .32, h * .37, w * .25, h * .47); ctx.bezierCurveTo(w * .18, h * .57, w * .26, h * .65, w * .2, h * .75);
+    ctx.bezierCurveTo(w * .15, h * .83, w * .2, h * .9, w * .12, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(w, 0); ctx.lineTo(w * .84, 0); ctx.bezierCurveTo(w * .79, h * .08, w * .87, h * .15, w * .81, h * .23);
+    ctx.bezierCurveTo(w * .75, h * .31, w * .84, h * .38, w * .78, h * .47); ctx.bezierCurveTo(w * .72, h * .55, w * .81, h * .66, w * .76, h * .74);
+    ctx.bezierCurveTo(w * .71, h * .84, w * .8, h * .9, w * .73, h); ctx.lineTo(w, h); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawChartDetails() {
+    const w = state.width, h = state.height;
+    ctx.save();
+    ctx.fillStyle = "rgba(188, 195, 168, .32)";
+    ctx.font = "9px 'DM Mono', monospace";
+    ctx.letterSpacing = "2px";
+    ctx.fillText("PACIFIC OCEAN", w * .39, h * .18);
+    ctx.fillText("SOUNDINGS IN FATHOMS", w * .04, h * .94);
+    ctx.fillText("47° 36' N", w * .79, h * .93);
+    ctx.strokeStyle = "rgba(211, 183, 123, .45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(w - 43, 42); ctx.lineTo(w - 43, 100); ctx.moveTo(w - 70, 71); ctx.lineTo(w - 16, 71); ctx.stroke();
+    ctx.fillStyle = "rgba(211, 183, 123, .7)";
+    ctx.textAlign = "center"; ctx.fillText("N", w - 43, 34);
+    ctx.textAlign = "left";
+    for (let i = 0; i < 12; i++) {
+      const x = w * (.08 + i * .075), y = h * (.2 + ((i * 37) % 61) / 100);
+      ctx.beginPath(); ctx.arc(x, y, 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawLevel() {
+    const level = levels[state.level], w = state.width, h = state.height;
+    ctx.save();
+    ctx.setLineDash([7, 7]);
+    ctx.strokeStyle = "rgba(211, 183, 123, .55)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(level.start[0] * w, level.start[1] * h);
+    ctx.quadraticCurveTo(w * .49, h * (level.start[1] < level.goal[1] ? .85 : .15), level.goal[0] * w, level.goal[1] * h);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    level.rocks.forEach(([x, y], i) => drawRock(x * w, y * h, 11 + (i % 3) * 3));
+    level.buoys.forEach(([x, y], i) => drawBuoy(x * w, y * h, i));
+    drawHarbor(level.goal[0] * w, level.goal[1] * h);
+    drawBoat();
+    ctx.restore();
+  }
+
+  function drawRock(x, y, r) {
+    ctx.save();
+    ctx.fillStyle = "rgba(11, 24, 30, .85)";
+    ctx.strokeStyle = "rgba(193, 176, 127, .46)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      const radius = r * (i % 2 ? .72 : 1);
+      const px = x + Math.cos(a) * radius, py = y + Math.sin(a) * radius * .7;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBuoy(x, y, index) {
+    const pulse = state.motionReduced ? 0 : Math.sin(state.elapsed * 2 + index) * 2;
+    ctx.save();
+    ctx.strokeStyle = "rgba(222, 125, 91, .3)";
+    ctx.beginPath(); ctx.arc(x, y, 15 + pulse, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#d58160"; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(240, 207, 159, .68)"; ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x, y - 4); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHarbor(x, y) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(164, 199, 166, .52)";
+    ctx.fillStyle = "rgba(164, 199, 166, .12)";
+    ctx.beginPath(); ctx.arc(x, y, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#a4c7a6"; ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(164, 199, 166, .8)"; ctx.font = "8px 'DM Mono', monospace"; ctx.fillText("HARBOR", x + 23, y + 3);
+    ctx.restore();
+  }
+
+  function drawBoat() {
+    const boat = state.boat;
+    ctx.save(); ctx.translate(boat.x, boat.y); ctx.rotate(boat.angle);
+    ctx.shadowColor = "rgba(225, 209, 157, .55)"; ctx.shadowBlur = 12;
+    ctx.fillStyle = "#d7cba8"; ctx.strokeStyle = "#f4e3b2"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-8, -6); ctx.lineTo(-5, 0); ctx.lineTo(-8, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.restore();
+  }
+
+  function updateGame(dt) {
+    if (state.scene !== "playing") return;
+    state.timer -= dt;
+    if (state.timer <= 0) { state.timer = 0; updateHud(); endGame(false); return; }
+    const boat = state.boat;
+    const speedFactor = state.difficulty === "rough" ? 1.3 : state.difficulty === "calm" ? .75 : 1;
+    const turn = state.keys.has("ArrowLeft") || state.keys.has("a") || state.touch.has("left") ? -1 : state.keys.has("ArrowRight") || state.keys.has("d") || state.touch.has("right") ? 1 : 0;
+    const thrust = state.keys.has("ArrowUp") || state.keys.has("w") || state.touch.has("up") ? 1 : state.keys.has("ArrowDown") || state.keys.has("s") || state.touch.has("down") ? -.55 : 0;
+    const level = levels[state.level];
+    let magneticX = 0, magneticY = 0;
+    level.buoys.forEach(([x, y]) => {
+      const dx = x * state.width - boat.x, dy = y * state.height - boat.y, distance = Math.max(30, Math.hypot(dx, dy));
+      magneticX += dx / distance / distance * 100;
+      magneticY += dy / distance / distance * 100;
+    });
+    boat.angle += turn * dt * 2.3;
+    boat.angle += Math.sin(state.elapsed * .9) * (state.difficulty === "rough" ? .25 : .1) * dt;
+    boat.speed = Math.max(-35, Math.min(115 * speedFactor, boat.speed + thrust * 82 * dt));
+    boat.speed *= Math.pow(.982, dt * 60);
+    boat.x += Math.cos(boat.angle) * boat.speed * dt + magneticX * dt;
+    boat.y += Math.sin(boat.angle) * boat.speed * dt + magneticY * dt;
+    const margin = 30;
+    if (boat.x < margin || boat.x > state.width - margin || boat.y < margin || boat.y > state.height - margin) { endGame(false); return; }
+    for (const [x, y] of level.rocks) {
+      if (Math.hypot(boat.x - x * state.width, boat.y - y * state.height) < 19) { endGame(false); return; }
+    }
+    const goalX = level.goal[0] * state.width, goalY = level.goal[1] * state.height;
+    if (Math.hypot(boat.x - goalX, boat.y - goalY) < 24) { endGame(true); return; }
+    updateHud();
+  }
+
+  function updateHud() {
+    const minutes = Math.floor(state.timer / 60).toString().padStart(2, "0");
+    const seconds = Math.floor(state.timer % 60).toString().padStart(2, "0");
+    document.getElementById("hud-timer").textContent = `${minutes}:${seconds}`;
+    const goal = levels[state.level].goal;
+    const distance = Math.hypot(goal[0] * state.width - state.boat.x, goal[1] * state.height - state.boat.y);
+    document.getElementById("course-distance").textContent = `${Math.round(distance / 8)} NM`;
+    const buoy = levels[state.level].buoys[0];
+    const magneticAngle = Math.atan2(buoy[1] * state.height - state.boat.y, buoy[0] * state.width - state.boat.x);
+    document.getElementById("compass-needle").style.transform = `rotate(${magneticAngle + Math.PI / 2}rad)`;
+  }
+
+  function frame(now) {
+    const dt = Math.min((now - (state.lastTime || now)) / 1000, .05);
+    state.lastTime = now;
+    state.elapsed += dt;
+    updateGame(dt);
+    resizeChart();
+    requestAnimationFrame(frame);
+  }
+
+  function init() {
+    loadSettings();
+    renderLevels();
+    resize();
+    window.addEventListener("resize", resize);
+    document.querySelectorAll("[data-screen]").forEach(button => button.addEventListener("click", () => {
+      const target = button.dataset.screen;
+      if (target === "play") startLevel(state.level);
+      else showScreen(target);
+    }));
+    document.getElementById("pause-button").addEventListener("click", pauseGame);
+    document.getElementById("message-action").addEventListener("click", event => {
+      const resumable = event.currentTarget.dataset.resumable === "true";
+      if (resumable) { state.scene = "playing"; document.getElementById("game-message").hidden = true; state.lastTime = performance.now(); }
+      else if (state.won) startLevel((state.level + 1) % levels.length);
+      else startLevel(state.level);
+    });
+    document.getElementById("message-menu").addEventListener("click", () => showScreen("menu"));
+    document.getElementById("sound-toggle").addEventListener("click", () => {
+      const input = document.getElementById("sound-setting");
+      input.checked = !input.checked;
+      saveSettings();
+    });
+    ["sound-setting", "motion-setting", "difficulty"].forEach(id => document.getElementById(id).addEventListener("change", saveSettings));
+    document.addEventListener("keydown", event => {
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(key)) event.preventDefault();
+      state.keys.add(key);
+      if ((key === "Escape" || key === " ") && state.scene === "playing") pauseGame();
+      else if ((key === "Escape" || key === " ") && state.scene === "paused" && document.getElementById("message-kicker").textContent === "VOYAGE PAUSED") {
+        state.scene = "playing"; document.getElementById("game-message").hidden = true; state.lastTime = performance.now();
+      }
+    });
+    document.addEventListener("keyup", event => state.keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key));
+    document.querySelectorAll("[data-control]").forEach(button => {
+      const control = button.dataset.control;
+      button.addEventListener("pointerdown", event => { event.preventDefault(); state.touch.add(control); button.setPointerCapture(event.pointerId); });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => button.addEventListener(type, () => state.touch.delete(control)));
+    });
+    window.setTimeout(() => {
+      loadingProgress.style.width = "100%";
+      window.setTimeout(() => {
+        loadingScreen.classList.add("is-done");
+        showScreen("menu");
+        state.lastTime = performance.now();
+      }, 230);
+    }, 850);
+    requestAnimationFrame(frame);
+  }
+
+  let loading = 0;
+  const loadingTimer = window.setInterval(() => {
+    loading = Math.min(loading + 9, 88);
+    loadingProgress.style.width = `${loading}%`;
+  }, 85);
+  window.setTimeout(() => window.clearInterval(loadingTimer), 900);
+  init();
+})();

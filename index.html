@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071c27">
+    <meta name="description" content="Azimuth: Magnetic Lockdown — navigate treacherous waters by chart and compass.">
+    <title>Azimuth: Magnetic Lockdown</title>
+    <link rel="stylesheet" href="styles/main.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Azimuth home">
+          <span class="brand-mark" aria-hidden="true">✳</span>
+          <span>AZIMUTH <small>MAGNETIC LOCKDOWN</small></span>
+        </a>
+        <div class="top-meta">
+          <span class="live-indicator"><i></i> CHART ROOM ONLINE</span>
+          <button class="icon-button" id="sound-toggle" type="button" aria-label="Toggle sound" title="Toggle sound">♫</button>
+        </div>
+      </header>
+
+      <section class="game-frame" aria-label="Azimuth game">
+        <canvas id="game-canvas" aria-label="Nautical chart game area"></canvas>
+        <div class="canvas-vignette" aria-hidden="true"></div>
+        <div class="loading-screen" id="loading-screen">
+          <div class="loading-compass">✳</div>
+          <p>CALIBRATING THE COMPASS</p>
+          <div class="loading-track"><span id="loading-progress"></span></div>
+          <small id="loading-caption">PLOTTING SAFE WATER...</small>
+        </div>
+
+        <section class="screen menu-screen" id="main-menu" aria-labelledby="game-title" hidden>
+          <div class="menu-copy">
+            <p class="eyebrow"><span></span> THE NORTH IS LYING</p>
+            <h1 id="game-title">Azimuth<span>:</span><br><em>Magnetic Lockdown</em></h1>
+            <p class="intro">The compasses are compromised. The charts are all you have. Find the channel. Bring your crew home.</p>
+            <nav class="menu-actions" aria-label="Main menu">
+              <button class="primary-button" data-screen="play"><span>▶</span> BEGIN VOYAGE</button>
+              <button class="text-button" data-screen="levels">CHART SELECT <span>↗</span></button>
+              <button class="text-button" data-screen="instructions">CAPTAIN'S NOTES <span>↗</span></button>
+              <button class="text-button" data-screen="settings">VESSEL SETTINGS <span>↗</span></button>
+            </nav>
+          </div>
+          <div class="menu-stamp" aria-hidden="true">
+            <div class="stamp-ring"><span>N</span><b>✳</b><span>S</span></div>
+            <small>ADMIRALTY<br>CHART 047-B</small>
+          </div>
+          <div class="coordinates">47° 36' N &nbsp; / &nbsp; 122° 20' W</div>
+        </section>
+
+        <section class="screen sub-screen" id="levels-screen" hidden>
+          <button class="back-button" data-screen="menu">← BACK TO CHART ROOM</button>
+          <p class="eyebrow">SELECT YOUR PASSAGE</p>
+          <h2>Choose a chart</h2>
+          <p class="screen-description">Each channel holds a new magnetic anomaly.</p>
+          <div class="level-grid" id="level-grid"></div>
+        </section>
+
+        <section class="screen sub-screen notes-screen" id="instructions-screen" hidden>
+          <button class="back-button" data-screen="menu">← BACK TO CHART ROOM</button>
+          <p class="eyebrow">FIELD GUIDE / 01</p>
+          <h2>Captain's notes</h2>
+          <div class="notes-grid">
+            <article><span class="note-number">01</span><h3>Trust the chart</h3><p>Your compass needle is drawn to the magnetic buoys. Follow the dotted channel, not the needle.</p></article>
+            <article><span class="note-number">02</span><h3>Mind your wake</h3><p>Steer with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys. Small corrections keep you off the shoals.</p></article>
+            <article><span class="note-number">03</span><h3>Make the harbor</h3><p>Reach the green harbor marker to finish the chart. A collision or running out of time ends the voyage.</p></article>
+          </div>
+          <button class="primary-button notes-cta" data-screen="play"><span>▶</span> UNDERSTOOD — SET SAIL</button>
+        </section>
+
+        <section class="screen sub-screen settings-screen" id="settings-screen" hidden>
+          <button class="back-button" data-screen="menu">← BACK TO CHART ROOM</button>
+          <p class="eyebrow">VESSEL CONFIGURATION</p>
+          <h2>Settings</h2>
+          <div class="settings-list">
+            <label for="difficulty">Navigation difficulty <select id="difficulty"><option value="calm">Calm waters</option><option value="standard" selected>Standard watch</option><option value="rough">Rough passage</option></select></label>
+            <label class="setting-toggle" for="sound-setting"><span><b>Sound effects</b><small>Signal tones for course and harbor</small></span><input id="sound-setting" type="checkbox" checked><span class="toggle-ui"></span></label>
+            <label class="setting-toggle" for="motion-setting"><span><b>Reduced motion</b><small>Limit chart and water animation</small></span><input id="motion-setting" type="checkbox"><span class="toggle-ui"></span></label>
+          </div>
+          <p class="save-note">Settings are saved automatically on this device.</p>
+        </section>
+
+        <section class="screen hud-screen" id="game-screen" hidden aria-label="Voyage in progress">
+          <div class="hud-top">
+            <div class="hud-chip"><small>CHART</small><b id="hud-level">01 / NORTH CHANNEL</b></div>
+            <div class="hud-chip hud-time"><small>TIME TO TIDE</small><b id="hud-timer">01:30</b></div>
+            <button class="hud-pause" id="pause-button" type="button">Ⅱ <span>PAUSE</span></button>
+          </div>
+          <div class="hud-bottom">
+            <div class="compass-widget"><span class="compass-label">MAGNETIC HEADING</span><div class="compass-face"><span>N</span><i id="compass-needle"></i></div></div>
+            <div class="course-card"><small>COURSE TO HARBOR</small><strong id="course-distance">—</strong><span>Keep to the marked channel</span></div>
+            <div class="mobile-controls" aria-label="Touch controls">
+              <button data-control="up" aria-label="Steer forward">▲</button>
+              <div><button data-control="left" aria-label="Steer left">◀</button><button data-control="down" aria-label="Steer backward">▼</button><button data-control="right" aria-label="Steer right">▶</button></div>
+            </div>
+          </div>
+          <div class="game-message" id="game-message" hidden>
+            <p class="eyebrow" id="message-kicker">VOYAGE PAUSED</p>
+            <h2 id="message-title">Hold position</h2>
+            <p id="message-copy">The chart room is standing by.</p>
+            <button class="primary-button" id="message-action"><span>▶</span> RESUME VOYAGE</button>
+            <button class="text-button" id="message-menu">RETURN TO CHART ROOM <span>↗</span></button>
+          </div>
+        </section>
+      </section>
+
+      <footer class="footerbar">
+        <span><i class="footer-dot"></i> PACIFIC COASTAL SURVEY</span>
+        <span>EST. 1897 &nbsp; · &nbsp; ALL BEARINGS APPROXIMATE</span>
+        <span class="footer-version">FIELD EDITION 01.24</span>
+      </footer>
+    </main>
+    <script src="scripts/game.js"></script>
+  </body>
+</html>
