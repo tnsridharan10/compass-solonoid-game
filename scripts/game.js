@@ -44,7 +44,9 @@
     width: 0, height: 0, dpr: 1, scene: "menu", level: 0,
     boat: { x: 0, y: 0, angle: -Math.PI / 4, speed: 0 },
     keys: new Set(), touch: new Set(), timer: 90, lastTime: 0, elapsed: 0,
-    motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null
+    motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
+    bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600,
+    pulseStartedAt: 0, fieldDisruptedUntil: 0, pulseFeedbackUntil: 0
   };
   const storageKey = "azimuth-settings";
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -186,12 +188,18 @@
     state.level = index;
     state.timer = state.difficulty === "calm" ? 120 : state.difficulty === "rough" ? 65 : 90;
     state.won = false;
+    state.energy = 100;
+    state.cooldownUntil = 0;
+    state.pulseStartedAt = 0;
+    state.fieldDisruptedUntil = 0;
+    state.pulseFeedbackUntil = 0;
     setBoatAtStart();
     document.getElementById("hud-level").textContent = `0${index + 1} / ${levels[index].name.toUpperCase()}`;
     document.getElementById("game-message").hidden = true;
     showScreen("play");
     state.scene = "playing";
     state.lastTime = performance.now();
+    updateHud();
     playSignal([660, 880]);
   }
 
@@ -405,6 +413,7 @@
     level.rocks.forEach(([x, y], i) => drawRock(x * w, y * h, 11 + (i % 3) * 3));
     level.buoys.forEach(([x, y], i) => drawBuoy(x * w, y * h, i));
     drawHarbor(level.goal[0] * w, level.goal[1] * h);
+    drawPulseEffect();
     drawBoat();
     ctx.restore();
   }
@@ -455,8 +464,82 @@
     ctx.shadowBlur = 0; ctx.restore();
   }
 
+  function drawPulseEffect() {
+    if (!state.pulseStartedAt) return;
+    const age = performance.now() - state.pulseStartedAt;
+    const duration = state.motionReduced ? 300 : 850;
+    if (age >= duration) return;
+    const progress = age / duration;
+    const radius = 10 + progress * Math.min(state.width, state.height) * .28;
+    ctx.save();
+    ctx.translate(state.boat.x, state.boat.y);
+    ctx.rotate((state.bearing - 90) * Math.PI / 180);
+    ctx.globalAlpha = 1 - progress;
+    ctx.strokeStyle = "#b9e8ca";
+    ctx.shadowColor = "#8ee4c2";
+    ctx.shadowBlur = state.motionReduced ? 4 : 16;
+    ctx.lineWidth = 2.5 * (1 - progress * .45);
+    ctx.beginPath(); ctx.arc(0, 0, radius, -.7, .7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, radius * .72, Math.PI - .55, Math.PI + .55); ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(radius + 14, 0); ctx.stroke();
+    ctx.restore();
+  }
+
+  function rotateBearing(amount) {
+    state.bearing = (state.bearing + amount + 360) % 360;
+    updateBearingHud();
+  }
+
+  function updateBearingHud() {
+    document.getElementById("compass-needle").style.transform = `rotate(${state.bearing}deg)`;
+    document.getElementById("bearing-value").textContent = `${(Math.round(state.bearing) % 360).toString().padStart(3, "0")}°`;
+  }
+
+  function updateRigHud(now) {
+    const panel = document.querySelector(".solenoid-panel");
+    const cooldownRemaining = Math.max(0, state.cooldownUntil - now);
+    const ready = cooldownRemaining === 0 && state.energy >= 30;
+    const energy = Math.max(0, Math.min(100, state.energy));
+    const cooldownProgress = state.cooldownUntil ? 1 - cooldownRemaining / state.cooldownDuration : 1;
+    document.getElementById("energy-value").textContent = `${Math.floor(energy)}%`;
+    document.getElementById("energy-fill").style.width = `${energy}%`;
+    document.getElementById("cooldown-fill").style.width = `${Math.max(0, Math.min(100, cooldownProgress * 100))}%`;
+    document.getElementById("cooldown-value").textContent = cooldownRemaining > 0
+      ? `${(cooldownRemaining / 1000).toFixed(1)}s`
+      : ready ? "READY" : "CHARGING";
+    const pulseStatus = document.getElementById("pulse-status");
+    if (now < state.pulseFeedbackUntil) pulseStatus.textContent = "FIELD DISRUPTED";
+    else pulseStatus.textContent = ready ? "COIL READY" : "COIL RECHARGING";
+    panel.classList.toggle("is-cooling", !ready && energy >= 30);
+    panel.classList.toggle("is-low", energy < 30);
+    const button = document.getElementById("pulse-button");
+    button.disabled = !ready;
+    button.classList.toggle("is-fired", now < state.pulseFeedbackUntil);
+    button.setAttribute("aria-label", ready ? "Fire magnetic pulse with Space" : "Solenoid recharging");
+  }
+
+  function activatePulse() {
+    if (state.scene !== "playing") return;
+    const now = performance.now();
+    if (now < state.cooldownUntil || state.energy < 30) return;
+    state.energy -= 30;
+    state.cooldownUntil = now + state.cooldownDuration;
+    state.pulseStartedAt = now;
+    state.fieldDisruptedUntil = now + 1300;
+    state.pulseFeedbackUntil = now + 650;
+    state.boat.angle = (state.bearing - 90) * Math.PI / 180;
+    state.boat.speed = Math.max(state.boat.speed, 32);
+    updateRigHud(now);
+    playSignal([180, 360, 540]);
+  }
+
   function updateGame(dt) {
     if (state.scene !== "playing") return;
+    const now = performance.now();
+    state.energy = Math.min(100, state.energy + dt * 12);
+    const rotate = (state.keys.has("e") ? 1 : 0) - (state.keys.has("q") ? 1 : 0);
+    if (rotate) rotateBearing(rotate * 105 * dt);
     state.timer -= dt;
     if (state.timer <= 0) { state.timer = 0; updateHud(); endGame(false); return; }
     const boat = state.boat;
@@ -465,10 +548,11 @@
     const thrust = state.keys.has("ArrowUp") || state.keys.has("w") || state.touch.has("up") ? 1 : state.keys.has("ArrowDown") || state.keys.has("s") || state.touch.has("down") ? -.55 : 0;
     const level = levels[state.level];
     let magneticX = 0, magneticY = 0;
+    const fieldStrength = now < state.fieldDisruptedUntil ? .14 : 1;
     level.buoys.forEach(([x, y]) => {
       const dx = x * state.width - boat.x, dy = y * state.height - boat.y, distance = Math.max(30, Math.hypot(dx, dy));
-      magneticX += dx / distance / distance * 100;
-      magneticY += dy / distance / distance * 100;
+      magneticX += dx / distance / distance * 100 * fieldStrength;
+      magneticY += dy / distance / distance * 100 * fieldStrength;
     });
     boat.angle += turn * dt * 2.3;
     boat.angle += Math.sin(state.elapsed * .9) * (state.difficulty === "rough" ? .25 : .1) * dt;
@@ -493,6 +577,7 @@
     const goalX = level.goal[0] * state.width, goalY = level.goal[1] * state.height;
     if (Math.hypot(boat.x - goalX, boat.y - goalY) < 24) { endGame(true); return; }
     updateHud();
+    updateRigHud(now);
   }
 
   function updateHud() {
@@ -502,9 +587,7 @@
     const goal = levels[state.level].goal;
     const distance = Math.hypot(goal[0] * state.width - state.boat.x, goal[1] * state.height - state.boat.y);
     document.getElementById("course-distance").textContent = `${Math.round(distance / 8)} NM`;
-    const buoy = levels[state.level].buoys[0];
-    const magneticAngle = Math.atan2(buoy[1] * state.height - state.boat.y, buoy[0] * state.width - state.boat.x);
-    document.getElementById("compass-needle").style.transform = `rotate(${magneticAngle + Math.PI / 2}rad)`;
+    updateBearingHud();
   }
 
   function frame(now) {
@@ -527,6 +610,10 @@
       else showScreen(target);
     }));
     document.getElementById("pause-button").addEventListener("click", pauseGame);
+    document.getElementById("pulse-button").addEventListener("click", activatePulse);
+    document.querySelectorAll("[data-needle-turn]").forEach(button => button.addEventListener("click", () => {
+      rotateBearing(Number(button.dataset.needleTurn) * 5);
+    }));
     document.getElementById("message-action").addEventListener("click", event => {
       const resumable = event.currentTarget.dataset.resumable === "true";
       if (resumable) { state.scene = "playing"; document.getElementById("game-message").hidden = true; state.lastTime = performance.now(); }
@@ -542,10 +629,15 @@
     ["sound-setting", "motion-setting", "difficulty"].forEach(id => document.getElementById(id).addEventListener("change", saveSettings));
     document.addEventListener("keydown", event => {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(key)) event.preventDefault();
+      if (key === " " && state.scene === "playing") {
+        event.preventDefault();
+        if (!event.repeat) activatePulse();
+        return;
+      }
+      if (state.scene === "playing" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "q", "e"].includes(key)) event.preventDefault();
       state.keys.add(key);
-      if ((key === "Escape" || key === " ") && state.scene === "playing") pauseGame();
-      else if ((key === "Escape" || key === " ") && state.scene === "paused" && document.getElementById("message-kicker").textContent === "VOYAGE PAUSED") {
+      if (key === "Escape" && state.scene === "playing") pauseGame();
+      else if (key === "Escape" && state.scene === "paused" && document.getElementById("message-kicker").textContent === "VOYAGE PAUSED") {
         state.scene = "playing"; document.getElementById("game-message").hidden = true; state.lastTime = performance.now();
       }
     });

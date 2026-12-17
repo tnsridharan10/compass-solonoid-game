@@ -164,7 +164,7 @@ h1 em { font-family: "Playfair Display", Georgia, serif; color: #b6c4ae; font-si
 .level-card .level-index { color: var(--brass); font: 9px var(--mono); }
 .level-card strong { display: block; margin: 19px 0 6px; font-size: 14px; font-weight: 500; }
 .level-card small { color: var(--faint); font: 8px var(--mono); letter-spacing: .07em; }
-.notes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin: 34px 0; }
+.notes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; margin: 34px 0; }
 .notes-grid article { padding-top: 15px; border-top: 1px solid var(--line); }
 .note-number { color: var(--brass); font: 9px var(--mono); }
 .notes-grid h3 { margin: 16px 0 9px; font: 500 18px "Playfair Display", Georgia, serif; }
@@ -198,13 +198,75 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
 .hud-time b { font-size: 18px; }
 .hud-pause { padding: 7px 10px; border: 1px solid var(--line); background: rgba(6, 25, 33, .72); font: 10px var(--mono); cursor: pointer; }
 .hud-pause span { margin-left: 5px; font-size: 8px; letter-spacing: .1em; }
-.compass-widget { display: grid; justify-items: center; gap: 7px; }
+.solenoid-panel {
+  position: absolute;
+  top: 87px;
+  right: 27px;
+  width: 194px;
+  padding: 13px 14px 11px;
+  border: 1px solid rgba(211, 183, 123, .32);
+  background: rgba(5, 23, 31, .82);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .2);
+}
+.solenoid-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+.solenoid-heading > span:nth-child(2) { flex: 1; display: grid; gap: 4px; }
+.solenoid-heading small, .rig-meter-label, .pulse-button {
+  font-family: var(--mono);
+  letter-spacing: .1em;
+}
+.solenoid-heading small { color: var(--muted); font-size: 7px; }
+.solenoid-heading b { color: var(--mint); font: 9px var(--mono); }
+.solenoid-core {
+  position: relative;
+  width: 28px;
+  height: 23px;
+  border: 1px solid rgba(211, 183, 123, .7);
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(211, 183, 123, .48) 3px 4px);
+  box-shadow: 0 0 12px rgba(211, 183, 123, .12);
+}
+.solenoid-core:before, .solenoid-core:after { position: absolute; top: 5px; width: 3px; height: 11px; content: ""; background: var(--brass); }
+.solenoid-core:before { left: -4px; }
+.solenoid-core:after { right: -4px; }
+.solenoid-core i { position: absolute; top: 10px; left: 8px; width: 11px; height: 1px; background: var(--mint); box-shadow: 0 0 5px var(--mint); }
+.rig-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+.solenoid-panel.is-cooling .rig-status-dot { background: var(--brass); box-shadow: 0 0 8px var(--brass); }
+.solenoid-panel.is-cooling .solenoid-core { opacity: .48; }
+.solenoid-panel.is-low .rig-status-dot { background: #d58160; box-shadow: 0 0 8px #d58160; }
+.rig-meter-label { display: flex; justify-content: space-between; margin: 8px 0 5px; color: var(--faint); font-size: 7px; }
+.rig-meter-label b { color: var(--ink); font-size: 8px; font-weight: 400; }
+.rig-meter { height: 3px; overflow: hidden; background: rgba(218, 223, 195, .13); }
+.rig-meter > span { display: block; width: 100%; height: 100%; background: var(--mint); transition: width .12s linear; }
+.cooldown-meter > span { background: var(--brass); }
+.pulse-button {
+  width: 100%;
+  min-height: 29px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 11px;
+  padding: 0 8px;
+  border: 1px solid rgba(211, 183, 123, .48);
+  background: rgba(211, 183, 123, .1);
+  color: var(--brass);
+  font-size: 8px;
+  cursor: pointer;
+  transition: background .16s, color .16s, opacity .16s;
+}
+.pulse-button:hover:not(:disabled), .pulse-button.is-fired { background: var(--brass); color: #11252b; }
+.pulse-button:disabled { opacity: .45; cursor: not-allowed; }
+.pulse-button kbd { padding: 2px 4px; border-color: currentColor; color: inherit; font-size: 7px; }
+.compass-widget { display: grid; justify-items: center; gap: 5px; }
 .compass-label { color: var(--muted); font-size: 7px; }
 .compass-face { position: relative; width: 63px; height: 63px; border: 1px solid rgba(218, 198, 145, .5); border-radius: 50%; display: grid; place-items: center; color: var(--brass); font: 8px var(--mono); }
 .compass-face:after { position: absolute; content: ""; width: 1px; height: 46px; background: rgba(211, 183, 123, .25); }
 .compass-face > span { position: absolute; top: 5px; z-index: 1; }
 .compass-face i { position: absolute; z-index: 2; width: 2px; height: 27px; background: var(--brass); transform-origin: 50% 100%; }
 .compass-face i:after { content: ""; position: absolute; top: 0; left: -3px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 8px solid #c76550; }
+.bearing-value { color: var(--brass); font: 13px var(--mono); letter-spacing: .08em; }
+.bearing-controls { display: flex; align-items: center; gap: 7px; }
+.bearing-controls button { width: 19px; height: 17px; padding: 0; border: 1px solid var(--line); background: rgba(6, 25, 33, .75); color: var(--ink); font: 13px var(--mono); line-height: 1; cursor: pointer; }
+.bearing-controls button:hover { border-color: var(--brass); color: var(--brass); }
+.bearing-controls small { color: var(--faint); font: 7px var(--mono); letter-spacing: .12em; }
 .course-card { display: grid; gap: 6px; text-align: right; font-size: 8px; }
 .course-card strong { color: var(--brass); font-size: 20px; font-weight: 400; letter-spacing: .04em; }
 .course-card span { color: var(--muted); font-size: 8px; }
@@ -241,6 +303,16 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
   .notes-grid h3 { margin: 8px 0 5px; }
   .notes-grid p { margin-bottom: 4px; }
   .hud-top, .hud-bottom { padding: 19px 16px; }
+  .solenoid-panel { top: 78px; right: 12px; width: 166px; padding: 10px; }
+  .solenoid-heading { margin-bottom: 8px; gap: 7px; }
+  .rig-meter-label { margin-top: 6px; }
+  .pulse-button { min-height: 27px; margin-top: 9px; font-size: 7px; }
+  .compass-widget { gap: 4px; }
+  .compass-face { width: 51px; height: 51px; }
+  .compass-face:after { height: 37px; }
+  .compass-face i { height: 22px; }
+  .bearing-controls { gap: 5px; }
+  .bearing-controls button { width: 17px; height: 16px; }
   .mobile-controls { display: grid; gap: 2px; pointer-events: auto; }
   .mobile-controls > button { justify-self: center; }
   .mobile-controls button { width: 36px; height: 32px; border: 1px solid var(--line); background: rgba(6, 25, 33, .75); color: var(--ink); font-size: 12px; }
