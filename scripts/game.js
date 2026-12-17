@@ -21,6 +21,10 @@
     { name: "Dead Reckoning", region: "CAPE FLATTERY · 05", difficulty: "NO SAFE BEARING", start: [.34,.78], goal: [.66,.22], rocks: [[.3,.55],[.43,.28],[.53,.68],[.67,.39],[.76,.62]], buoys: [[.24,.3],[.49,.47],[.73,.25],[.64,.77]] },
     { name: "Last Light", region: "OPEN PACIFIC · 06", difficulty: "FINAL PASSAGE", start: [.34,.18], goal: [.66,.82], rocks: [[.3,.38],[.43,.67],[.52,.3],[.64,.52],[.76,.69]], buoys: [[.25,.68],[.45,.44],[.68,.29],[.76,.59]] }
   ];
+  const frictionZones = [
+    { type: "high", x: .36, y: .64, radiusX: .13, radiusY: .16, label: "HIGH FRICTION" },
+    { type: "zero", x: .61, y: .43, radiusX: .16, radiusY: .17, label: "ZERO FRICTION" }
+  ];
   const chartTwo = {
     stations: [
       { bearing: 0, x: .34, y: .82 },
@@ -66,7 +70,7 @@
   ];
   const state = {
     width: 0, height: 0, dpr: 1, scene: "menu", level: 0,
-    boat: { x: 0, y: 0, angle: -Math.PI / 4, speed: 0 },
+    boat: { x: 0, y: 0, angle: -Math.PI / 4, speed: 0, vx: 0, vy: 0 },
     keys: new Set(), touch: new Set(), timer: 90, lastTime: 0, elapsed: 0,
     motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
     bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600, cooldownLength: 2600,
@@ -243,6 +247,8 @@
     state.boat.y = level.start[1] * state.height;
     state.boat.angle = Math.atan2((level.goal[1] - level.start[1]) * state.height, (level.goal[0] - level.start[0]) * state.width);
     state.boat.speed = 0;
+    state.boat.vx = 0;
+    state.boat.vy = 0;
   }
 
   function startLevel(index) {
@@ -313,6 +319,7 @@
     document.getElementById("course-hint").textContent = state.navigation.active
       ? "Steer to the active node"
       : state.tutorial.active ? `Lock all ${stationBearings.length} in order` : "Keep to the marked channel";
+    document.getElementById("physics-indicator").hidden = state.level !== 2;
     document.getElementById("game-message").hidden = true;
     showScreen("play");
     state.lastTime = performance.now();
@@ -410,6 +417,7 @@
     drawIslands();
     drawChartDetails();
     if (state.tutorial.active && state.level === 1) drawWideOceanChart();
+    if (state.level === 2 && ["playing", "paused", "complete"].includes(state.scene)) drawFrictionZones();
     if (state.scene === "playing" || state.scene === "paused" || state.scene === "complete") drawLevel();
   }
 
@@ -591,9 +599,87 @@
     level.rocks.forEach(([x, y], i) => drawRock(x * w, y * h, 11 + (i % 3) * 3));
     level.buoys.forEach(([x, y], i) => drawBuoy(x * w, y * h, i));
     drawHarbor(level.goal[0] * w, level.goal[1] * h);
+    if (state.level === 2) drawFrictionWake();
     drawPulseEffect();
     drawBoat();
     ctx.restore();
+  }
+
+  function drawFrictionZones() {
+    const w = state.width, h = state.height;
+    frictionZones.forEach((zone, index) => {
+      const x = zone.x * w, y = zone.y * h;
+      const radiusX = zone.radiusX * w, radiusY = zone.radiusY * h;
+      const highFriction = zone.type === "high";
+      ctx.save();
+      ctx.fillStyle = highFriction ? "rgba(201, 143, 78, .08)" : "rgba(94, 190, 185, .075)";
+      ctx.strokeStyle = highFriction ? "rgba(219, 164, 103, .43)" : "rgba(126, 212, 205, .46)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath(); ctx.ellipse(x, y, radiusX, radiusY, -.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      if (highFriction) {
+        ctx.strokeStyle = "rgba(219, 164, 103, .2)";
+        const waterMotion = state.motionReduced ? 0 : state.elapsed;
+        for (let lane = -2; lane <= 2; lane++) {
+          ctx.beginPath();
+          for (let step = 0; step <= 20; step++) {
+            const progress = step / 20;
+            const px = x - radiusX * .7 + progress * radiusX * 1.4;
+            const py = y + lane * 12 + Math.sin(progress * Math.PI * 3 + waterMotion * .25) * 4;
+            if (step === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+      } else {
+        ctx.strokeStyle = "rgba(142, 223, 217, .58)";
+        ctx.fillStyle = "rgba(142, 223, 217, .7)";
+        const drift = state.motionReduced ? 0 : (state.elapsed * 24 + index * 13) % 38;
+        for (let lane = -2; lane <= 2; lane++) {
+          const startX = x - radiusX * .66 + drift;
+          const startY = y + lane * 14;
+          ctx.beginPath(); ctx.moveTo(startX, startY); ctx.lineTo(startX + 20, startY - 10); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(startX + 20, startY - 10); ctx.lineTo(startX + 14, startY - 10);
+          ctx.lineTo(startX + 18, startY - 15); ctx.closePath(); ctx.fill();
+        }
+      }
+      ctx.fillStyle = highFriction ? "rgba(235, 190, 129, .88)" : "rgba(165, 226, 218, .92)";
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(highFriction ? "HIGH DRAG · THICK WATER" : "ZERO DRAG · MOMENTUM", x, y - radiusY - 8);
+      ctx.restore();
+    });
+  }
+
+  function drawFrictionWake() {
+    const boat = state.boat;
+    if (getFrictionZone(boat.x, boat.y).type !== "zero") return;
+    const speed = Math.hypot(boat.vx, boat.vy);
+    if (speed < 8) return;
+    const angle = Math.atan2(boat.vy, boat.vx);
+    const length = Math.min(64, 18 + speed * .42);
+    ctx.save();
+    ctx.translate(boat.x, boat.y);
+    ctx.rotate(angle);
+    ctx.strokeStyle = "rgba(142, 223, 217, .58)";
+    ctx.lineWidth = 1;
+    const wakeMotion = state.motionReduced ? 0 : state.elapsed * 4;
+    for (let lane = -1; lane <= 1; lane++) {
+      ctx.beginPath();
+      ctx.moveTo(-13, lane * 4);
+      ctx.lineTo(-length, lane * 8 + Math.sin(wakeMotion + lane) * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function getFrictionZone(x, y) {
+    for (const zone of frictionZones) {
+      const offsetX = (x / state.width - zone.x) / zone.radiusX;
+      const offsetY = (y / state.height - zone.y) / zone.radiusY;
+      if (offsetX * offsetX + offsetY * offsetY <= 1) return zone;
+    }
+    return { type: "open", label: "OPEN WATER" };
   }
 
   function drawCompletionAnimation() {
@@ -1096,7 +1182,15 @@
     state.fieldDisruptedUntil = now + 1300;
     state.pulseFeedbackUntil = now + 650;
     state.boat.angle = (state.bearing - 90) * Math.PI / 180;
-    state.boat.speed = state.tutorial.active ? 0 : Math.max(state.boat.speed, 32);
+    if (state.tutorial.active) {
+      state.boat.speed = 0;
+    } else if (state.level === 2) {
+      state.boat.speed = Math.max(Math.hypot(state.boat.vx, state.boat.vy), 32);
+      state.boat.vx = Math.cos(state.boat.angle) * state.boat.speed;
+      state.boat.vy = Math.sin(state.boat.angle) * state.boat.speed;
+    } else {
+      state.boat.speed = Math.max(state.boat.speed, 32);
+    }
     if (state.tutorial.active) resolveStationPulse(now, result);
     if (state.scene !== "playing") {
       updateRigHud(now);
@@ -1338,8 +1432,27 @@
     });
     boat.angle += turn * dt * 2.3;
     boat.angle += Math.sin(state.elapsed * .9) * (state.difficulty === "rough" ? .25 : .1) * dt;
-    boat.speed = Math.max(-35, Math.min(115 * speedFactor, boat.speed + thrust * 82 * dt));
-    boat.speed *= Math.pow(.982, dt * 60);
+    if (state.level === 2) {
+      const surface = getFrictionZone(boat.x, boat.y);
+      const drag = surface.type === "high" ? 2.6 : surface.type === "zero" ? .035 : .82;
+      const acceleration = surface.type === "high" ? 72 : 82;
+      const maxSpeed = (surface.type === "high" ? 56 : surface.type === "zero" ? 130 : 115) * speedFactor;
+      boat.vx += Math.cos(boat.angle) * thrust * acceleration * speedFactor * dt + magneticX * dt;
+      boat.vy += Math.sin(boat.angle) * thrust * acceleration * speedFactor * dt + magneticY * dt;
+      const damping = Math.exp(-drag * dt);
+      boat.vx *= damping;
+      boat.vy *= damping;
+      boat.speed = Math.hypot(boat.vx, boat.vy);
+      if (boat.speed > maxSpeed) {
+        const scale = maxSpeed / boat.speed;
+        boat.vx *= scale;
+        boat.vy *= scale;
+        boat.speed = maxSpeed;
+      }
+    } else {
+      boat.speed = Math.max(-35, Math.min(115 * speedFactor, boat.speed + thrust * 82 * dt));
+      boat.speed *= Math.pow(.982, dt * 60);
+    }
     let docking = false;
     if (state.navigation.active) {
       const activeStation = state.tutorial.stations[state.tutorial.current];
@@ -1352,8 +1465,13 @@
     const oldX = boat.x, oldY = boat.y;
     const current = state.navigation.active ? getCurrentDrift(boat.x, boat.y) : { x: 0, y: 0 };
     const currentScale = docking ? .18 : 1;
-    boat.x += Math.cos(boat.angle) * boat.speed * dt + magneticX * dt + current.x * dt * currentScale;
-    boat.y += Math.sin(boat.angle) * boat.speed * dt + magneticY * dt + current.y * dt * currentScale;
+    if (state.level === 2) {
+      boat.x += boat.vx * dt;
+      boat.y += boat.vy * dt;
+    } else {
+      boat.x += Math.cos(boat.angle) * boat.speed * dt + magneticX * dt + current.x * dt * currentScale;
+      boat.y += Math.sin(boat.angle) * boat.speed * dt + magneticY * dt + current.y * dt * currentScale;
+    }
     if (state.navigation.active) {
       if (isChartTwoCollision(boat.x, boat.y)) {
         boat.x = oldX;
@@ -1390,6 +1508,7 @@
     const seconds = Math.floor(state.timer % 60).toString().padStart(2, "0");
     document.getElementById("hud-timer").textContent = `${minutes}:${seconds}`;
     if (state.tutorial.active) {
+      document.getElementById("physics-indicator").hidden = true;
       document.getElementById("course-distance").textContent = `${state.tutorial.current}/${state.tutorial.stations.length}`;
       if (state.navigation.active) {
         document.getElementById("course-hint").textContent = getNavigationHint(performance.now());
@@ -1400,6 +1519,22 @@
     const goal = levels[state.level].goal;
     const distance = Math.hypot(goal[0] * state.width - state.boat.x, goal[1] * state.height - state.boat.y);
     document.getElementById("course-distance").textContent = `${Math.round(distance / 8)} NM`;
+    if (state.level === 2) {
+      const zone = getFrictionZone(state.boat.x, state.boat.y);
+      const indicator = document.getElementById("physics-indicator");
+      indicator.hidden = false;
+      indicator.classList.toggle("is-high", zone.type === "high");
+      indicator.classList.toggle("is-zero", zone.type === "zero");
+      indicator.classList.toggle("is-open", zone.type === "open");
+      indicator.textContent = zone.type === "high"
+        ? "HIGH FRICTION · SPEED REDUCED"
+        : zone.type === "zero" ? "ZERO FRICTION · MOMENTUM" : "OPEN WATER · STANDARD DRAG";
+      document.getElementById("course-hint").textContent = zone.type === "high"
+        ? "Short thrusts work best in thick water"
+        : zone.type === "zero" ? "Release thrust early; momentum persists" : "Keep to the marked channel";
+    } else {
+      document.getElementById("physics-indicator").hidden = true;
+    }
     updateBearingHud();
   }
 
