@@ -90,17 +90,26 @@
             <button class="hud-pause" id="pause-button" type="button">Ⅱ <span>PAUSE</span></button>
           </div>
           <aside class="tutorial-card" id="tutorial-card" hidden aria-label="Magnetic lock sequence status">
-            <div class="tutorial-topline"><small id="puzzle-mode">BEGINNER TRAINING</small><b>SCORE <span id="tutorial-score">000</span></b></div>
+            <div class="tutorial-topline"><small id="puzzle-mode">BEGINNER TRAINING</small><b id="tutorial-count">03 LOCKS</b></div>
             <strong id="tutorial-station">PIN 01 / 03</strong>
-            <p id="tutorial-hint" aria-live="polite">Tune the needle to the target, then pulse on the beat.</p>
-            <div class="tutorial-target-row"><span id="tutorial-target">NEEDLE → 045°</span><b id="tutorial-beat-readout">FIND THE BEAT</b></div>
-            <div class="beat-track" id="beat-track"><span id="beat-fill"></span><i></i></div>
+            <p id="tutorial-hint" aria-live="polite">Tune to the target bearing and fire in the Perfect or Good window.</p>
+            <div class="tutorial-target-row"><span id="tutorial-target">NEEDLE → 045°</span></div>
           </aside>
           <aside class="solenoid-panel" aria-label="Solenoid rig status">
             <div class="solenoid-heading">
               <span class="solenoid-core" aria-hidden="true"><i></i></span>
               <span><small>AZIMUTH SOLENOID</small><b id="pulse-status" aria-live="polite">COIL READY</b></span>
               <span class="rig-status-dot" id="rig-status-dot"></span>
+            </div>
+            <div class="timing-console" aria-label="Magnetic pulse timing">
+              <div class="rhythm-heading"><small>RHYTHM WINDOW</small><b id="tutorial-beat-readout">WAIT FOR BEAT</b></div>
+              <div class="beat-track" id="beat-track"><span id="beat-fill"></span><i></i></div>
+              <div class="rhythm-result" id="rhythm-result" aria-live="polite">SPACE ON THE GOLD BEAT</div>
+            </div>
+            <div class="rhythm-stats" aria-label="Pulse performance">
+              <span><small>SCORE</small><b id="rhythm-score">0000</b></span>
+              <span><small>COMBO</small><b id="rhythm-combo">00 ×1.00</b></span>
+              <span><small>ACCURACY</small><b id="rhythm-accuracy">100%</b></span>
             </div>
             <div class="rig-meter-label"><span>COIL ENERGY</span><b id="energy-value">100%</b></div>
             <div class="rig-meter"><span id="energy-fill"></span></div>

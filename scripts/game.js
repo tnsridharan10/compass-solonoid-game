@@ -46,10 +46,11 @@
     boat: { x: 0, y: 0, angle: -Math.PI / 4, speed: 0 },
     keys: new Set(), touch: new Set(), timer: 90, lastTime: 0, elapsed: 0,
     motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
-    bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600,
-    pulseStartedAt: 0, fieldDisruptedUntil: 0, pulseFeedbackUntil: 0,
+    bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600, cooldownLength: 2600,
+    pulseStartedAt: 0, pulseGrade: "", fieldDisruptedUntil: 0, pulseFeedbackUntil: 0,
     maxUnlockedLevel: 1, frameObserver: null,
-    tutorial: { active: false, beginner: false, briefing: false, startedAt: 0, beatInterval: 3200, beatWindow: 220, stations: [], current: 0, score: 0, feedback: "", feedbackUntil: 0 }
+    rhythm: { startedAt: 0, pausedAt: 0, beatInterval: 3200, perfectWindow: 75, goodWindow: 250, score: 0, combo: 0, attempts: 0, perfect: 0, good: 0, misses: 0, qualityTotal: 0, lastGrade: "", lastPoints: 0, resultMessage: "", resultUntil: 0 },
+    tutorial: { active: false, beginner: false, briefing: false, stations: [], current: 0, feedback: "", feedbackUntil: 0 }
   };
   const storageKey = "azimuth-settings";
   const progressKey = "azimuth-progress";
@@ -226,11 +227,22 @@
     state.tutorial.active = index <= 1;
     state.tutorial.beginner = index === 0;
     state.tutorial.briefing = false;
-    state.tutorial.startedAt = 0;
     state.tutorial.current = 0;
-    state.tutorial.score = 0;
     state.tutorial.feedback = "";
     state.tutorial.feedbackUntil = 0;
+    state.rhythm.startedAt = 0;
+    state.rhythm.pausedAt = 0;
+    state.rhythm.score = 0;
+    state.rhythm.combo = 0;
+    state.rhythm.attempts = 0;
+    state.rhythm.perfect = 0;
+    state.rhythm.good = 0;
+    state.rhythm.misses = 0;
+    state.rhythm.qualityTotal = 0;
+    state.rhythm.lastGrade = "";
+    state.rhythm.lastPoints = 0;
+    state.rhythm.resultMessage = "";
+    state.rhythm.resultUntil = 0;
     const stationBearings = index === 0 ? [45, 135, 225] : index === 1 ? [0, 72, 144, 216, 288] : [];
     state.tutorial.stations = state.tutorial.active
       ? stationBearings.map(bearing => ({ bearing, locked: false }))
@@ -239,7 +251,9 @@
     state.won = false;
     state.energy = 100;
     state.cooldownUntil = 0;
+    state.cooldownLength = state.cooldownDuration;
     state.pulseStartedAt = 0;
+    state.pulseGrade = "";
     state.fieldDisruptedUntil = 0;
     state.pulseFeedbackUntil = 0;
     setBoatAtStart();
@@ -249,6 +263,7 @@
       state.boat.speed = 0;
       state.bearing = 0;
     }
+    updateBearingHud();
     document.getElementById("hud-level").textContent = `0${index + 1} / ${levels[index].name.toUpperCase()}`;
     document.getElementById("hud-timer-label").textContent = state.tutorial.active ? state.tutorial.beginner ? "TRAINING TIME" : "LOCKDOWN TIMER" : "TIME TO TIDE";
     document.getElementById("tutorial-card").hidden = !state.tutorial.active;
@@ -263,22 +278,46 @@
     updateRigHud(state.lastTime);
     if (state.tutorial.active) {
       const briefing = state.tutorial.beginner
-        ? ["BEGINNER TRAINING", "Three pins. One rhythm.", "Tune the azimuth needle to the active pin's bearing (within 8°). Press SPACE when the beat bar reaches its gold window. Lock all three pins in order before the two-minute timer runs out.", "BEGIN TUTORIAL"]
-        : ["CHART 02 · WIDOW'S REACH", "Link five magnetic pins.", "This expanded ocean chart has five stations, each with a different magnetic bearing. Tune to the active node, then pulse inside the gold beat window. Locks activate only in sequence; every completed node stays illuminated and connects to the last.", "BEGIN LOCKDOWN"];
+        ? ["BEGINNER TRAINING", "Three pins. One rhythm.", "Tune the azimuth needle to the active pin's bearing (within 8°). Press SPACE in the narrow Perfect or wider Good window. A Miss breaks your combo and costs points. Lock all three pins in order before the two-minute timer runs out.", "BEGIN TUTORIAL"]
+        : ["CHART 02 · WIDOW'S REACH", "Link five magnetic pins.", "This expanded ocean chart has five stations, each with a different magnetic bearing. Tune to the active node and pulse in the Perfect or Good window. Misses break your combo and cost points. Locks activate only in sequence; every completed node stays illuminated and connects to the last.", "BEGIN LOCKDOWN"];
       showMessage(briefing[0], briefing[1], briefing[2], briefing[3], false);
       state.tutorial.briefing = true;
       document.getElementById("message-action").dataset.tutorialIntro = "true";
       updateTutorialHud(state.lastTime);
+      updateRhythmHud(state.lastTime);
       return;
     }
     state.scene = "playing";
+    state.rhythm.startedAt = state.lastTime;
+    updateRhythmHud(state.lastTime);
     playSignal([660, 880]);
   }
 
   function pauseGame() {
     if (state.scene !== "playing") return;
+    state.rhythm.pausedAt = performance.now();
     state.scene = "paused";
     showMessage("VOYAGE PAUSED", "Hold position", "The chart room is standing by.", "▶  RESUME VOYAGE", true);
+  }
+
+  function resumeGame() {
+    const now = performance.now();
+    if (state.rhythm.pausedAt && state.rhythm.startedAt) {
+      const pausedFor = now - state.rhythm.pausedAt;
+      state.rhythm.startedAt += pausedFor;
+      if (state.rhythm.resultUntil) state.rhythm.resultUntil += pausedFor;
+      if (state.cooldownUntil) state.cooldownUntil += pausedFor;
+      if (state.pulseStartedAt) state.pulseStartedAt += pausedFor;
+      if (state.fieldDisruptedUntil) state.fieldDisruptedUntil += pausedFor;
+      if (state.pulseFeedbackUntil) state.pulseFeedbackUntil += pausedFor;
+      if (state.tutorial.feedbackUntil) state.tutorial.feedbackUntil += pausedFor;
+    }
+    state.rhythm.pausedAt = 0;
+    state.scene = "playing";
+    document.getElementById("game-message").hidden = true;
+    state.lastTime = now;
+    updateRhythmHud(now);
+    if (state.tutorial.active) updateTutorialHud(now);
   }
 
   function showMessage(kicker, title, copy, action, resumable) {
@@ -674,8 +713,8 @@
     ctx.translate(state.boat.x, state.boat.y);
     ctx.rotate((state.bearing - 90) * Math.PI / 180);
     ctx.globalAlpha = 1 - progress;
-    ctx.strokeStyle = "#b9e8ca";
-    ctx.shadowColor = "#8ee4c2";
+    ctx.strokeStyle = state.pulseGrade === "PERFECT" ? "#f0d99c" : state.pulseGrade === "MISS" ? "#e28e74" : "#b9e8ca";
+    ctx.shadowColor = state.pulseGrade === "PERFECT" ? "#e5c777" : state.pulseGrade === "MISS" ? "#dd765e" : "#8ee4c2";
     ctx.shadowBlur = state.motionReduced ? 4 : 16;
     ctx.lineWidth = 2.5 * (1 - progress * .45);
     ctx.beginPath(); ctx.arc(0, 0, radius, -.7, .7); ctx.stroke();
@@ -700,7 +739,9 @@
     const cooldownRemaining = Math.max(0, state.cooldownUntil - now);
     const ready = cooldownRemaining === 0 && state.energy >= 30;
     const energy = Math.max(0, Math.min(100, state.energy));
-    const cooldownProgress = state.cooldownUntil ? 1 - cooldownRemaining / state.cooldownDuration : 1;
+    const cooldownProgress = cooldownRemaining > 0
+      ? 1 - (state.cooldownUntil - now) / state.cooldownLength
+      : 1;
     document.getElementById("energy-value").textContent = `${Math.floor(energy)}%`;
     document.getElementById("energy-fill").style.width = `${energy}%`;
     document.getElementById("cooldown-fill").style.width = `${Math.max(0, Math.min(100, cooldownProgress * 100))}%`;
@@ -721,57 +762,165 @@
   function activatePulse() {
     if (state.scene !== "playing") return;
     const now = performance.now();
-    if (now < state.cooldownUntil || state.energy < 30) return;
+    const timing = getRhythmTiming(now);
+    const station = state.tutorial.active ? state.tutorial.stations[state.tutorial.current] : null;
+    const bearingError = station ? Math.abs(((state.bearing - station.bearing + 540) % 360) - 180) : 0;
+    const ready = now >= state.cooldownUntil && state.energy >= 30;
+    let grade = timing.grade;
+    let reason = timing.offset < 0 ? "TOO EARLY" : "TOO LATE";
+    if (!ready) {
+      grade = "MISS";
+      reason = "COIL RECHARGING";
+    } else if (station && bearingError > 8) {
+      grade = "MISS";
+      reason = `WRONG BEARING · ${String(station.bearing).padStart(3, "0")}°`;
+    }
+
+    const result = recordRhythmResult(grade, timing, now, reason);
+    if (grade === "MISS") {
+      if (ready) {
+        state.energy = Math.max(0, state.energy - 10);
+        state.cooldownUntil = now + 900;
+        state.cooldownLength = 900;
+        state.pulseStartedAt = now;
+        state.pulseGrade = "MISS";
+      }
+      if (state.tutorial.active) {
+        state.tutorial.feedback = result.message;
+        state.tutorial.feedbackUntil = now + 1800;
+        updateTutorialHud(now);
+      }
+      updateRigHud(now);
+      playSignal([165, 120]);
+      return;
+    }
+
     state.energy -= 30;
     state.cooldownUntil = now + state.cooldownDuration;
+    state.cooldownLength = state.cooldownDuration;
     state.pulseStartedAt = now;
+    state.pulseGrade = grade;
     state.fieldDisruptedUntil = now + 1300;
     state.pulseFeedbackUntil = now + 650;
     state.boat.angle = (state.bearing - 90) * Math.PI / 180;
     state.boat.speed = state.tutorial.active ? 0 : Math.max(state.boat.speed, 32);
+    if (state.tutorial.active) resolveStationPulse(now, result);
+    updateHud();
     updateRigHud(now);
-    const accepted = state.tutorial.active ? resolveTutorialPulse(now) : true;
-    playSignal(accepted ? [180, 360, 540] : [220, 160]);
+    updateRhythmHud(now);
+    playSignal(grade === "PERFECT" ? [660, 990, 1320] : [440, 660]);
   }
 
-  function getTutorialBeat(now) {
-    const elapsed = Math.max(0, now - state.tutorial.startedAt);
-    const cyclePosition = elapsed % state.tutorial.beatInterval;
-    const beatAt = state.tutorial.beatInterval / 2;
+  function getRhythmTiming(now) {
+    const elapsed = Math.max(0, now - state.rhythm.startedAt);
+    const cyclePosition = elapsed % state.rhythm.beatInterval;
+    const beatAt = state.rhythm.beatInterval / 2;
     const beatError = Math.abs(cyclePosition - beatAt);
-    const onBeat = beatError <= state.tutorial.beatWindow;
-    const untilBeat = cyclePosition < beatAt ? beatAt - cyclePosition : state.tutorial.beatInterval - cyclePosition + beatAt;
-    return { cyclePosition, beatError, onBeat, untilBeat };
+    const grade = beatError <= state.rhythm.perfectWindow
+      ? "PERFECT"
+      : beatError <= state.rhythm.goodWindow ? "GOOD" : "MISS";
+    const untilBeat = cyclePosition < beatAt ? beatAt - cyclePosition : state.rhythm.beatInterval - cyclePosition + beatAt;
+    return { cyclePosition, beatError, offset: cyclePosition - beatAt, grade, untilBeat };
   }
 
-  function resolveTutorialPulse(now) {
+  function recordRhythmResult(grade, timing, now, reason) {
+    const rhythm = state.rhythm;
+    rhythm.attempts += 1;
+    let points = 0;
+    let multiplier = Math.min(3, 1 + Math.max(0, rhythm.combo - 1) * .25);
+    if (grade === "MISS") {
+      rhythm.misses += 1;
+      rhythm.combo = 0;
+      rhythm.score = Math.max(0, rhythm.score - 25);
+      points = -25;
+      multiplier = 1;
+      rhythm.resultMessage = `MISS · ${reason} · −25`;
+    } else {
+      if (grade === "PERFECT") {
+        rhythm.perfect += 1;
+        rhythm.qualityTotal += Math.max(90, 100 - timing.beatError / rhythm.perfectWindow * 10);
+      } else {
+        rhythm.good += 1;
+        const range = rhythm.goodWindow - rhythm.perfectWindow;
+        rhythm.qualityTotal += Math.max(70, 90 - (timing.beatError - rhythm.perfectWindow) / range * 20);
+      }
+      rhythm.combo += 1;
+      multiplier = Math.min(3, 1 + (rhythm.combo - 1) * .25);
+      const base = grade === "PERFECT" ? 150 : 100;
+      const precisionBonus = Math.round((1 - timing.beatError / rhythm.goodWindow) * 30);
+      points = Math.round(base * multiplier) + precisionBonus;
+      rhythm.score += points;
+      rhythm.resultMessage = `${grade} · +${points} · ×${multiplier.toFixed(2)}`;
+    }
+    rhythm.lastGrade = grade;
+    rhythm.lastPoints = points;
+    rhythm.resultUntil = now + 1400;
+    updateRhythmHud(now, true);
+    return { grade, points, multiplier, message: rhythm.resultMessage };
+  }
+
+  function updateRhythmHud(now, animateResult) {
+    const rhythm = state.rhythm;
+    const timingConsole = document.querySelector(".timing-console");
+    const beatTrack = document.getElementById("beat-track");
+    const readout = document.getElementById("tutorial-beat-readout");
+    let timing = null;
+    if (!rhythm.startedAt) {
+      readout.textContent = "START TO BEGIN";
+      document.getElementById("beat-fill").style.width = "0%";
+    } else {
+      timing = getRhythmTiming(now);
+      document.getElementById("beat-fill").style.width = `${timing.cyclePosition / rhythm.beatInterval * 100}%`;
+      readout.textContent = timing.grade === "PERFECT"
+        ? "PERFECT · FIRE"
+        : timing.grade === "GOOD" ? "GOOD · FIRE" : `NEXT BEAT ${Math.max(0, timing.untilBeat / 1000).toFixed(1)}s`;
+    }
+    const isOnBeat = timing && timing.grade !== "MISS";
+    beatTrack.classList.toggle("is-on-beat", Boolean(isOnBeat));
+    beatTrack.classList.toggle("is-perfect", Boolean(timing && timing.grade === "PERFECT"));
+    timingConsole.classList.toggle("is-on-beat", Boolean(isOnBeat));
+    timingConsole.classList.toggle("is-perfect", Boolean(timing && timing.grade === "PERFECT"));
+
+    const accuracy = rhythm.attempts ? Math.round(rhythm.qualityTotal / rhythm.attempts) : 100;
+    const multiplier = Math.min(3, 1 + Math.max(0, rhythm.combo - 1) * .25);
+    document.getElementById("rhythm-score").textContent = String(rhythm.score).padStart(4, "0");
+    document.getElementById("rhythm-combo").textContent = `${String(rhythm.combo).padStart(2, "0")} ×${multiplier.toFixed(2)}`;
+    document.getElementById("rhythm-accuracy").textContent = `${accuracy}%`;
+
+    const result = document.getElementById("rhythm-result");
+    const panel = document.querySelector(".solenoid-panel");
+    const button = document.getElementById("pulse-button");
+    const activeResult = now < rhythm.resultUntil;
+    result.textContent = activeResult ? rhythm.resultMessage : "SPACE ON THE GOLD BEAT";
+    ["perfect", "good", "miss"].forEach(grade => {
+      const active = activeResult && rhythm.lastGrade.toLowerCase() === grade;
+      result.classList.toggle(`is-${grade}`, active);
+      panel.classList.toggle(`is-${grade}`, active);
+      button.classList.toggle(`is-${grade}`, active);
+    });
+    if (animateResult) {
+      result.classList.remove("is-pop");
+      void result.offsetWidth;
+      result.classList.add("is-pop");
+      window.setTimeout(() => result.classList.remove("is-pop"), 350);
+    }
+  }
+
+  function resolveStationPulse(now, result) {
     const tutorial = state.tutorial;
     const station = tutorial.stations[tutorial.current];
     if (!station) return false;
-    const beat = getTutorialBeat(now);
-    const bearingError = Math.abs(((state.bearing - station.bearing + 540) % 360) - 180);
-    if (bearingError > 8) {
-      tutorial.score = Math.max(0, tutorial.score - 15);
-      tutorial.feedback = `OFF BEARING · SET NEEDLE TO ${String(station.bearing).padStart(3, "0")}°`;
-      tutorial.feedbackUntil = now + 2200;
-      updateTutorialHud(now);
-      return false;
-    }
-    if (!beat.onBeat) {
-      tutorial.score = Math.max(0, tutorial.score - 10);
-      tutorial.feedback = "RHYTHM MISSED · WAIT FOR THE GOLD BEAT";
-      tutorial.feedbackUntil = now + 2200;
+    if (result.grade === "MISS") {
+      tutorial.feedback = result.message;
+      tutorial.feedbackUntil = now + 1800;
       updateTutorialHud(now);
       return false;
     }
     const index = tutorial.current;
-    const precisionBonus = Math.round((1 - beat.beatError / state.tutorial.beatWindow) * 50);
-    const points = 100 + Math.max(0, precisionBonus);
     station.locked = true;
     tutorial.current += 1;
-    tutorial.score += points;
-    tutorial.feedback = `${tutorial.beginner ? "PIN" : "NODE"} 0${index + 1} SECURED · +${points}`;
-    tutorial.feedbackUntil = now + 2000;
+    tutorial.feedback = `${result.grade} · ${tutorial.beginner ? "PIN" : "NODE"} 0${index + 1} SECURED`;
+    tutorial.feedbackUntil = now + 1600;
     updateTutorialHud(now);
     if (tutorial.current === tutorial.stations.length) finishTutorial(now);
     return true;
@@ -782,58 +931,46 @@
     const station = tutorial.stations[tutorial.current];
     const stationName = tutorial.beginner ? "PIN" : "NODE";
     const count = tutorial.stations.length;
-    document.getElementById("tutorial-score").textContent = String(tutorial.score).padStart(3, "0");
+    document.getElementById("tutorial-count").textContent = `0${count} ${tutorial.beginner ? "LOCKS" : "NODES"}`;
     if (!station) {
       document.getElementById("tutorial-station").textContent = tutorial.beginner ? "ALL PINS SECURED" : "CIRCUIT COMPLETE";
       document.getElementById("tutorial-target").textContent = `CHART 0${state.level + 2} OPEN`;
       document.getElementById("tutorial-hint").textContent = tutorial.feedback || "Training complete.";
-      document.getElementById("tutorial-beat-readout").textContent = "LOCKS SET";
-      document.getElementById("beat-fill").style.width = "100%";
       return;
     }
     document.getElementById("tutorial-station").textContent = `${stationName} 0${tutorial.current + 1} / 0${count}`;
     document.getElementById("tutorial-target").textContent = `NEEDLE → ${String(station.bearing).padStart(3, "0")}°`;
     document.getElementById("tutorial-hint").textContent = now < tutorial.feedbackUntil
       ? tutorial.feedback
-      : "Set bearing within 8° · pulse in the gold window";
-    if (tutorial.briefing || !tutorial.startedAt) {
-      document.getElementById("tutorial-beat-readout").textContent = "START TO BEGIN";
-      document.getElementById("beat-fill").style.width = "0%";
-      document.getElementById("beat-track").classList.remove("is-on-beat");
-      return;
-    }
-    const beat = getTutorialBeat(now);
-    document.getElementById("beat-fill").style.width = `${beat.cyclePosition / tutorial.beatInterval * 100}%`;
-    document.getElementById("tutorial-beat-readout").textContent = beat.onBeat
-      ? "ON BEAT · FIRE"
-      : `NEXT BEAT ${Math.max(0, beat.untilBeat / 1000).toFixed(1)}s`;
-    document.getElementById("beat-track").classList.toggle("is-on-beat", beat.onBeat);
-    document.getElementById("tutorial-card").classList.toggle("is-on-beat", beat.onBeat);
+      : "Set bearing within 8° · aim for Perfect or Good";
   }
 
   function finishTutorial(now) {
     const bonus = Math.ceil(state.timer) * 5;
-    state.tutorial.score += bonus;
+    state.rhythm.score += bonus;
     state.won = true;
+    state.scene = "complete";
     state.maxUnlockedLevel = Math.max(state.maxUnlockedLevel, Math.min(levels.length, state.level + 2));
     saveProgress();
     renderLevels();
     state.tutorial.feedback = `${state.tutorial.beginner ? "ALL THREE PINS" : "FIVE-NODE CIRCUIT"} SET · +${bonus} TIME BONUS`;
     updateHud();
     updateTutorialHud(now);
+    updateRhythmHud(now);
     const nextChart = levels[state.level + 1];
     const completion = state.tutorial.beginner
       ? ["TRAINING COMPLETE", "Three pins set."]
       : ["CHART 02 COMPLETE", "Circuit connected."];
-    showMessage(completion[0], completion[1], `Score ${state.tutorial.score}. Chart 0${state.level + 2} — ${nextChart.name} — is now unlocked.`, "OPEN CHART SELECT", false);
+    showMessage(completion[0], completion[1], `Score ${state.rhythm.score}. Chart 0${state.level + 2} — ${nextChart.name} — is now unlocked.`, "OPEN CHART SELECT", false);
     document.getElementById("message-action").dataset.goToLevels = "true";
     playSignal([660, 880, 1100]);
   }
 
   function failTutorial() {
     state.won = false;
+    state.scene = "complete";
     const noun = state.tutorial.beginner ? "pin locks" : "nodes";
-    showMessage("LOCKDOWN FAILED", "The tide ran out.", `Score ${state.tutorial.score}. ${state.tutorial.current} of ${state.tutorial.stations.length} ${noun} secured. Reset the chart and try again.`, "RETRY CHART", false);
+    showMessage("LOCKDOWN FAILED", "The tide ran out.", `Score ${state.rhythm.score}. ${state.tutorial.current} of ${state.tutorial.stations.length} ${noun} secured. Reset the chart and try again.`, "RETRY CHART", false);
     playSignal([330, 260]);
   }
 
@@ -843,6 +980,7 @@
     state.energy = Math.min(100, state.energy + dt * 12);
     const rotate = (state.keys.has("e") ? 1 : 0) - (state.keys.has("q") ? 1 : 0);
     if (rotate) rotateBearing(rotate * 105 * dt);
+    updateRhythmHud(now);
     state.timer -= dt;
     if (state.timer <= 0) {
       state.timer = 0;
@@ -942,11 +1080,12 @@
       const action = event.currentTarget;
       if (state.tutorial.briefing) {
         state.tutorial.briefing = false;
-        state.tutorial.startedAt = performance.now();
+        state.rhythm.startedAt = performance.now();
         state.scene = "playing";
         document.getElementById("game-message").hidden = true;
-        state.lastTime = state.tutorial.startedAt;
-        updateTutorialHud(state.tutorial.startedAt);
+        state.lastTime = state.rhythm.startedAt;
+        updateTutorialHud(state.rhythm.startedAt);
+        updateRhythmHud(state.rhythm.startedAt);
         return;
       }
       if (action.dataset.goToLevels === "true") {
@@ -954,7 +1093,7 @@
         return;
       }
       const resumable = action.dataset.resumable === "true";
-      if (resumable) { state.scene = "playing"; document.getElementById("game-message").hidden = true; state.lastTime = performance.now(); }
+      if (resumable) resumeGame();
       else if (state.won) startLevel((state.level + 1) % levels.length);
       else startLevel(state.level);
     });
@@ -976,7 +1115,7 @@
       state.keys.add(key);
       if (key === "Escape" && state.scene === "playing") pauseGame();
       else if (key === "Escape" && state.scene === "paused" && document.getElementById("message-kicker").textContent === "VOYAGE PAUSED") {
-        state.scene = "playing"; document.getElementById("game-message").hidden = true; state.lastTime = performance.now();
+        resumeGame();
       }
     });
     document.addEventListener("keyup", event => state.keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key));

@@ -220,12 +220,13 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
 .tutorial-card p { margin: 6px 0 8px; color: var(--muted); font-size: 9px; line-height: 1.4; }
 .tutorial-target-row { color: var(--brass); font: 7px var(--mono); letter-spacing: .05em; }
 .tutorial-target-row b { color: var(--muted); font-weight: 400; text-align: right; }
-.tutorial-card.is-on-beat .tutorial-target-row b { color: var(--mint); }
 .beat-track { position: relative; height: 4px; margin-top: 7px; overflow: hidden; background: rgba(218, 223, 195, .13); }
 .beat-track:before { position: absolute; z-index: 1; top: 0; bottom: 0; left: 43%; width: 14%; content: ""; background: rgba(164, 199, 166, .43); }
+.beat-track:after { position: absolute; z-index: 1; top: 0; bottom: 0; left: 47.7%; width: 4.6%; content: ""; background: rgba(211, 183, 123, .58); }
 .beat-track > span { position: relative; z-index: 2; display: block; width: 0; height: 100%; background: var(--brass); transition: width .06s linear; }
 .beat-track > i { position: absolute; z-index: 3; top: -1px; bottom: -1px; left: 50%; width: 1px; background: #e8dfc7; }
-.tutorial-card.is-on-beat .beat-track:before { background: rgba(164, 199, 166, .85); box-shadow: 0 0 8px var(--mint); }
+.beat-track.is-on-beat:before { background: rgba(164, 199, 166, .85); box-shadow: 0 0 8px var(--mint); }
+.beat-track.is-perfect:after { background: rgba(211, 183, 123, .98); box-shadow: 0 0 10px var(--brass); }
 .solenoid-panel {
   position: absolute;
   top: 87px;
@@ -244,6 +245,29 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
 }
 .solenoid-heading small { color: var(--muted); font-size: 7px; }
 .solenoid-heading b { color: var(--mint); font: 9px var(--mono); }
+.timing-console { padding: 8px 0 7px; border-top: 1px solid rgba(195, 205, 176, .13); border-bottom: 1px solid rgba(195, 205, 176, .13); }
+.rhythm-heading { display: flex; align-items: center; justify-content: space-between; gap: 5px; font: 7px var(--mono); letter-spacing: .08em; }
+.rhythm-heading small { color: var(--faint); font-size: 7px; }
+.rhythm-heading b { color: var(--muted); font-weight: 400; text-align: right; }
+.timing-console.is-on-beat .rhythm-heading b { color: var(--mint); }
+.timing-console.is-perfect .rhythm-heading b { color: var(--brass); text-shadow: 0 0 8px rgba(211, 183, 123, .7); }
+.rhythm-result { min-height: 12px; margin-top: 5px; color: var(--faint); font: 7px var(--mono); letter-spacing: .06em; text-align: center; }
+.rhythm-result.is-perfect { color: var(--brass); }
+.rhythm-result.is-good { color: var(--mint); }
+.rhythm-result.is-miss { color: #df8d75; }
+.rhythm-result.is-pop { animation: grade-pop .32s ease-out; }
+@keyframes grade-pop { 0% { opacity: .35; transform: scale(.9); } 60% { opacity: 1; transform: scale(1.06); } 100% { transform: scale(1); } }
+.rhythm-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 8px 0 2px; }
+.rhythm-stats span { display: grid; gap: 4px; }
+.rhythm-stats small { color: var(--faint); font: 6px var(--mono); letter-spacing: .1em; }
+.rhythm-stats b { color: var(--ink); font: 9px var(--mono); }
+.solenoid-panel.is-perfect .solenoid-core { box-shadow: 0 0 15px rgba(211, 183, 123, .85); }
+.solenoid-panel.is-good .solenoid-core { box-shadow: 0 0 13px rgba(164, 199, 166, .75); }
+.solenoid-panel.is-miss .solenoid-core { box-shadow: 0 0 13px rgba(213, 129, 96, .8); }
+.solenoid-panel.is-perfect { animation: panel-perfect .42s ease-out; }
+.solenoid-panel.is-miss { animation: panel-miss .28s ease-out; }
+@keyframes panel-perfect { 50% { border-color: var(--brass); box-shadow: 0 0 20px rgba(211, 183, 123, .35); } }
+@keyframes panel-miss { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 .solenoid-core {
   position: relative;
   width: 28px;
@@ -280,7 +304,9 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
   cursor: pointer;
   transition: background .16s, color .16s, opacity .16s;
 }
-.pulse-button:hover:not(:disabled), .pulse-button.is-fired { background: var(--brass); color: #11252b; }
+.pulse-button:hover:not(:disabled), .pulse-button.is-fired, .pulse-button.is-perfect { background: var(--brass); color: #11252b; }
+.pulse-button.is-good { border-color: var(--mint); color: var(--mint); }
+.pulse-button.is-miss { border-color: #d58160; color: #e29a82; }
 .pulse-button:disabled { opacity: .45; cursor: not-allowed; }
 .pulse-button kbd { padding: 2px 4px; border-color: currentColor; color: inherit; font-size: 7px; }
 .compass-widget { display: grid; justify-items: center; gap: 5px; }
@@ -338,6 +364,11 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
   .tutorial-target-row { font-size: 6px; }
   .solenoid-panel { top: 78px; right: 12px; width: 166px; padding: 10px; }
   .solenoid-heading { margin-bottom: 8px; gap: 7px; }
+  .timing-console { padding: 6px 0 5px; }
+  .rhythm-heading, .rhythm-heading small, .rhythm-result { font-size: 6px; }
+  .rhythm-stats { padding-top: 6px; }
+  .rhythm-stats small { font-size: 5px; }
+  .rhythm-stats b { font-size: 8px; }
   .rig-meter-label { margin-top: 6px; }
   .pulse-button { min-height: 27px; margin-top: 9px; font-size: 7px; }
   .compass-widget { gap: 4px; }
