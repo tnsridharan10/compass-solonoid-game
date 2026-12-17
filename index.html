@@ -67,6 +67,7 @@
             <article><span class="note-number">02</span><h3>Set your azimuth</h3><p>Turn the needle with <kbd>Q</kbd>/<kbd>E</kbd> or the −/+ controls until it matches the active station's displayed bearing (within 8°).</p></article>
             <article><span class="note-number">03</span><h3>Pulse on the beat</h3><p>Press <kbd>SPACE</kbd> when the moving beat bar enters its gold window. A correct bearing and rhythm are both required.</p></article>
             <article><span class="note-number">04</span><h3>Score & unlock</h3><p>Accurate, on-beat pulses earn points; misses cost points and coil energy. Clear all three pins to unlock Chart 02, where five distinct nodes form a linked circuit across a wider chart. Steer between moving wreckage, pass the marked barrier gates, and follow the current arrows. Finish quickly and accurately for bonuses and unlock Chart 03.</p></article>
+            <article><span class="note-number">05</span><h3>Flip the friction field</h3><p>On Chart 03, press <kbd>F</kbd> (or the HUD switch) to alternate High and Zero friction. The field has a cooldown and a short transition. Arm each magnetic switch with the matching mode, bearing, and rhythm to open its route gate.</p></article>
           </div>
           <button class="primary-button notes-cta" data-screen="play"><span>▶</span> UNDERSTOOD — SET SAIL</button>
         </section>
@@ -128,7 +129,7 @@
                 <button type="button" data-needle-turn="1" aria-label="Rotate needle clockwise">+</button>
               </div>
             </div>
-            <div class="course-card"><small id="course-label">COURSE TO HARBOR</small><strong id="course-distance">—</strong><span class="physics-indicator" id="physics-indicator" hidden></span><span id="course-hint">Keep to the marked channel</span></div>
+            <div class="course-card"><small id="course-label">COURSE TO HARBOR</small><strong id="course-distance">—</strong><button class="friction-toggle" id="friction-toggle" type="button" hidden>HIGH FRICTION · F</button><span class="physics-indicator" id="physics-indicator" hidden></span><span id="course-hint">Keep to the marked channel</span></div>
             <div class="mobile-controls" aria-label="Touch controls">
               <button data-control="up" aria-label="Steer forward">▲</button>
               <div><button data-control="left" aria-label="Steer left">◀</button><button data-control="down" aria-label="Steer backward">▼</button><button data-control="right" aria-label="Steer right">▶</button></div>

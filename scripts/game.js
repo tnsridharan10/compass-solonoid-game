@@ -25,6 +25,14 @@
     { type: "high", x: .36, y: .64, radiusX: .13, radiusY: .16, label: "HIGH FRICTION" },
     { type: "zero", x: .61, y: .43, radiusX: .16, radiusY: .17, label: "ZERO FRICTION" }
   ];
+  const frictionSwitches = [
+    { x: .35, y: .81, mode: "high", bearing: 20, label: "ANCHOR SWITCH" },
+    { x: .7, y: .48, mode: "zero", bearing: 0, label: "DRIFT SWITCH" }
+  ];
+  const frictionGates = [
+    { y: .69, start: .16, end: .85, opening: [.27, .48], mode: "high" },
+    { y: .36, start: .16, end: .85, opening: [.65, .8], mode: "zero" }
+  ];
   const chartTwo = {
     stations: [
       { bearing: 0, x: .34, y: .82 },
@@ -72,6 +80,8 @@
     width: 0, height: 0, dpr: 1, scene: "menu", level: 0,
     boat: { x: 0, y: 0, angle: -Math.PI / 4, speed: 0, vx: 0, vy: 0 },
     keys: new Set(), touch: new Set(), timer: 90, lastTime: 0, elapsed: 0,
+    frictionMode: "high", frictionSwitchIndex: 0, frictionSwitchCooldownUntil: 0,
+    frictionTransition: null, frictionFeedback: "", frictionFeedbackUntil: 0,
     motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
     bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600, cooldownLength: 2600,
     pulseStartedAt: 0, pulseGrade: "", fieldDisruptedUntil: 0, pulseFeedbackUntil: 0,
@@ -279,6 +289,12 @@
     state.rhythm.resultUntil = 0;
     state.completion.active = false;
     state.completion.startedAt = 0;
+    state.frictionMode = "high";
+    state.frictionSwitchIndex = 0;
+    state.frictionSwitchCooldownUntil = 0;
+    state.frictionTransition = null;
+    state.frictionFeedback = "";
+    state.frictionFeedbackUntil = 0;
     const stationBearings = index === 0 ? [45, 135, 225] : index === 1 ? [0, 72, 144, 216, 288] : [];
     state.navigation.active = index === 1;
     state.navigation.elapsed = 0;
@@ -320,6 +336,7 @@
       ? "Steer to the active node"
       : state.tutorial.active ? `Lock all ${stationBearings.length} in order` : "Keep to the marked channel";
     document.getElementById("physics-indicator").hidden = state.level !== 2;
+    document.getElementById("friction-toggle").hidden = state.level !== 2;
     document.getElementById("game-message").hidden = true;
     showScreen("play");
     state.lastTime = performance.now();
@@ -599,6 +616,7 @@
     level.rocks.forEach(([x, y], i) => drawRock(x * w, y * h, 11 + (i % 3) * 3));
     level.buoys.forEach(([x, y], i) => drawBuoy(x * w, y * h, i));
     drawHarbor(level.goal[0] * w, level.goal[1] * h);
+    if (state.level === 2) drawFrictionRoute();
     if (state.level === 2) drawFrictionWake();
     drawPulseEffect();
     drawBoat();
@@ -680,6 +698,169 @@
       if (offsetX * offsetX + offsetY * offsetY <= 1) return zone;
     }
     return { type: "open", label: "OPEN WATER" };
+  }
+
+  function switchFrictionMode() {
+    if (state.scene !== "playing" || state.level !== 2) return;
+    const now = performance.now();
+    if (now < state.frictionSwitchCooldownUntil) {
+      state.frictionFeedback = `COUPLER RECHARGING · ${((state.frictionSwitchCooldownUntil - now) / 1000).toFixed(1)}s`;
+      state.frictionFeedbackUntil = now + 900;
+      updateHud();
+      return;
+    }
+    const from = state.frictionMode;
+    const to = from === "high" ? "zero" : "high";
+    state.frictionMode = to;
+    state.frictionTransition = {
+      from,
+      to,
+      startedAt: now,
+      duration: state.motionReduced ? 120 : 700
+    };
+    state.frictionSwitchCooldownUntil = now + 2800;
+    state.frictionFeedback = `FIELD FLIPPED · ${to.toUpperCase()} FRICTION`;
+    state.frictionFeedbackUntil = now + 1200;
+    updateHud();
+    playSignal(to === "zero" ? [550, 880] : [880, 550]);
+  }
+
+  function getFrictionBlend(now) {
+    const transition = state.frictionTransition;
+    const target = state.frictionMode === "zero" ? 1 : 0;
+    if (!transition || now >= transition.startedAt + transition.duration) return target;
+    const progress = Math.max(0, (now - transition.startedAt) / transition.duration);
+    const from = transition.from === "zero" ? 1 : 0;
+    const to = transition.to === "zero" ? 1 : 0;
+    const eased = progress * progress * (3 - 2 * progress);
+    return from + (to - from) * eased;
+  }
+
+  function getFrictionHint(now) {
+    if (now < state.frictionFeedbackUntil) return state.frictionFeedback;
+    if (state.frictionSwitchIndex < frictionSwitches.length) {
+      const station = frictionSwitches[state.frictionSwitchIndex];
+      const distance = Math.hypot(station.x * state.width - state.boat.x, station.y * state.height - state.boat.y);
+      if (distance <= getFrictionSwitchRange()) {
+        if (!isFrictionModeReady(station.mode, now)) return `SWITCH LOCKED · F FOR ${station.mode.toUpperCase()}`;
+        return `ALIGN ${String(station.bearing).padStart(3, "0")}° · SPACE ON BEAT`;
+      }
+      return `NEXT: ${station.mode.toUpperCase()} SWITCH ${state.frictionSwitchIndex + 1} · ${String(station.bearing).padStart(3, "0")}°`;
+    }
+    const nextGate = frictionGates.find(gate => state.boat.y > gate.y * state.height);
+    if (nextGate) {
+      return isFrictionModeReady(nextGate.mode, now)
+        ? `GATE ${frictionGates.indexOf(nextGate) + 1} · FOLLOW MARKED OPENING`
+        : `F FOR ${nextGate.mode.toUpperCase()} GATE`;
+    }
+    return "ALL SWITCHES ARMED · HARBOR AHEAD";
+  }
+
+  function updateFrictionHud(now) {
+    const indicator = document.getElementById("physics-indicator");
+    const button = document.getElementById("friction-toggle");
+    if (state.level !== 2) {
+      indicator.hidden = true;
+      button.hidden = true;
+      return;
+    }
+    const mode = state.frictionMode;
+    const zone = getFrictionZone(state.boat.x, state.boat.y);
+    const inTransition = state.frictionTransition && now < state.frictionTransition.startedAt + state.frictionTransition.duration;
+    const cooldown = Math.max(0, state.frictionSwitchCooldownUntil - now);
+    const modeLabel = mode === "high" ? "HIGH MODE" : "ZERO MODE";
+    indicator.hidden = false;
+    indicator.classList.toggle("is-high", mode === "high");
+    indicator.classList.toggle("is-zero", mode === "zero");
+    indicator.classList.remove("is-open");
+    indicator.textContent = `${modeLabel} · ${zone.type === "open" ? zone.label : `${zone.type.toUpperCase()} PATCH`}`;
+    button.hidden = false;
+    button.disabled = state.scene !== "playing" || cooldown > 0 || inTransition;
+    button.classList.toggle("is-high", mode === "high");
+    button.classList.toggle("is-zero", mode === "zero");
+    button.classList.toggle("is-switching", Boolean(inTransition && !state.motionReduced));
+    button.textContent = inTransition
+      ? `FIELD SETTLING · ${((state.frictionTransition.startedAt + state.frictionTransition.duration - now) / 1000).toFixed(1)}s`
+      : cooldown > 0
+        ? `${modeLabel} · COOLDOWN ${(cooldown / 1000).toFixed(1)}s`
+        : `SWITCH TO ${mode === "high" ? "ZERO" : "HIGH"} · F`;
+    button.setAttribute("aria-label", inTransition
+      ? "Friction field is transitioning"
+      : cooldown > 0 ? `Friction switch cooling down for ${(cooldown / 1000).toFixed(1)} seconds`
+        : `Switch to ${mode === "high" ? "zero" : "high"} friction`);
+    document.getElementById("course-hint").textContent = getFrictionHint(now);
+  }
+
+  function drawFrictionRoute() {
+    const now = performance.now();
+    frictionGates.forEach((gate, index) => {
+      const y = gate.y * state.height;
+      const x1 = gate.start * state.width, x2 = gate.end * state.width;
+      const openingStart = gate.opening[0] * state.width, openingEnd = gate.opening[1] * state.width;
+      const unlocked = state.frictionSwitchIndex > index;
+      const open = unlocked && isFrictionModeReady(gate.mode, now);
+      ctx.save();
+      ctx.strokeStyle = open ? "rgba(151, 210, 176, .72)" : "rgba(225, 163, 106, .68)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(openingStart, y); ctx.moveTo(openingEnd, y); ctx.lineTo(x2, y); ctx.stroke();
+      ctx.setLineDash([3, 5]);
+      ctx.strokeStyle = open ? "rgba(151, 210, 176, .6)" : "rgba(225, 163, 106, .56)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(openingStart, y); ctx.lineTo(openingEnd, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = open ? "#a4c7a6" : "#e0b576";
+      ctx.font = "7px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${open ? "OPEN" : "LOCKED"} · ${gate.mode.toUpperCase()} GATE`, (openingStart + openingEnd) / 2, y - 6);
+      ctx.restore();
+    });
+
+    frictionSwitches.forEach((station, index) => {
+      const x = station.x * state.width, y = station.y * state.height;
+      const activated = index < state.frictionSwitchIndex;
+      const active = index === state.frictionSwitchIndex && isFrictionModeReady(station.mode, now);
+      const color = activated ? "#a4c7a6" : active ? "#d3b77b" : "#8a9b91";
+      const pulse = state.motionReduced ? 0 : Math.sin(state.elapsed * 3) * 2;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = activated ? "rgba(164, 199, 166, .2)" : "rgba(4, 20, 28, .86)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, y, (active ? 14 : 11) + pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 7, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 7, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.font = "7px 'DM Mono', monospace";
+      ctx.textAlign = station.x > .55 ? "right" : "left";
+      const labelX = station.x > .55 ? x - 16 : x + 16;
+      ctx.fillText(`${activated ? "ARMED" : `MAG ${index + 1}`} · ${station.mode.toUpperCase()}`, labelX, y - 8);
+      ctx.fillText(`${station.bearing.toString().padStart(3, "0")}°`, labelX, y + 3);
+      ctx.restore();
+    });
+  }
+
+  function isFrictionModeReady(mode, now) {
+    return state.frictionMode === mode && (!state.frictionTransition || now >= state.frictionTransition.startedAt + state.frictionTransition.duration);
+  }
+
+  function getFrictionSwitchRange() {
+    return Math.max(34, Math.min(48, Math.min(state.width, state.height) * .09));
+  }
+
+  function getFrictionGateCollision(oldX, oldY, newX, newY, now) {
+    if (oldY === newY) return null;
+    for (let index = 0; index < frictionGates.length; index++) {
+      const gate = frictionGates[index];
+      const gateY = gate.y * state.height;
+      if ((oldY - gateY) * (newY - gateY) > 0) continue;
+      const progress = (gateY - oldY) / (newY - oldY);
+      if (progress < 0 || progress > 1) continue;
+      const crossingX = oldX + (newX - oldX) * progress;
+      if (crossingX < gate.start * state.width || crossingX > gate.end * state.width) continue;
+      const inOpening = crossingX >= gate.opening[0] * state.width && crossingX <= gate.opening[1] * state.width;
+      const switchArmed = state.frictionSwitchIndex > index;
+      if (inOpening && switchArmed && isFrictionModeReady(gate.mode, now)) continue;
+      return { gate, index, inOpening, switchArmed };
+    }
+    return null;
   }
 
   function drawCompletionAnimation() {
@@ -1136,6 +1317,14 @@
     const timing = getRhythmTiming(now);
     const station = state.tutorial.active ? state.tutorial.stations[state.tutorial.current] : null;
     const bearingError = station ? Math.abs(((state.bearing - station.bearing + 540) % 360) - 180) : 0;
+    const frictionSwitch = state.level === 2 ? frictionSwitches[state.frictionSwitchIndex] : null;
+    const frictionSwitchDistance = frictionSwitch
+      ? Math.hypot(frictionSwitch.x * state.width - state.boat.x, frictionSwitch.y * state.height - state.boat.y)
+      : Infinity;
+    const atFrictionSwitch = frictionSwitchDistance <= getFrictionSwitchRange();
+    const frictionSwitchBearingError = frictionSwitch
+      ? Math.abs(((state.bearing - frictionSwitch.bearing + 540) % 360) - 180)
+      : 0;
     const stationPosition = station && state.navigation.active ? getTutorialStationPosition(station) : null;
     const stationDistance = stationPosition
       ? Math.hypot(stationPosition.x - state.boat.x, stationPosition.y - state.boat.y)
@@ -1147,6 +1336,14 @@
     if (!ready) {
       grade = "MISS";
       reason = "COIL RECHARGING";
+    } else if (atFrictionSwitch && !isFrictionModeReady(frictionSwitch.mode, now)) {
+      grade = "MISS";
+      reason = state.frictionMode !== frictionSwitch.mode
+        ? `WRONG FRICTION STATE · SET ${frictionSwitch.mode.toUpperCase()}`
+        : "FRICTION FIELD STILL SETTLING";
+    } else if (atFrictionSwitch && frictionSwitchBearingError > 8) {
+      grade = "MISS";
+      reason = `WRONG BEARING · ${String(frictionSwitch.bearing).padStart(3, "0")}°`;
     } else if (station && bearingError > 8) {
       grade = "MISS";
       reason = `WRONG BEARING · ${String(station.bearing).padStart(3, "0")}°`;
@@ -1182,6 +1379,11 @@
     state.fieldDisruptedUntil = now + 1300;
     state.pulseFeedbackUntil = now + 650;
     state.boat.angle = (state.bearing - 90) * Math.PI / 180;
+    if (atFrictionSwitch && frictionSwitch) {
+      state.frictionSwitchIndex += 1;
+      state.frictionFeedback = `${frictionSwitch.label} ARMED · ${frictionSwitch.mode.toUpperCase()} GATE OPEN`;
+      state.frictionFeedbackUntil = now + 1800;
+    }
     if (state.tutorial.active) {
       state.boat.speed = 0;
     } else if (state.level === 2) {
@@ -1434,9 +1636,19 @@
     boat.angle += Math.sin(state.elapsed * .9) * (state.difficulty === "rough" ? .25 : .1) * dt;
     if (state.level === 2) {
       const surface = getFrictionZone(boat.x, boat.y);
-      const drag = surface.type === "high" ? 2.6 : surface.type === "zero" ? .035 : .82;
-      const acceleration = surface.type === "high" ? 72 : 82;
-      const maxSpeed = (surface.type === "high" ? 56 : surface.type === "zero" ? 130 : 115) * speedFactor;
+      const frictionBlend = getFrictionBlend(now);
+      let drag = 2.6 + (.035 - 2.6) * frictionBlend;
+      let acceleration = 72 + (82 - 72) * frictionBlend;
+      let maxSpeed = (56 + (130 - 56) * frictionBlend) * speedFactor;
+      if (surface.type === "high") {
+        drag = Math.max(drag, 2.6);
+        acceleration = Math.min(acceleration, 72);
+        maxSpeed = Math.min(maxSpeed, 56 * speedFactor);
+      } else if (surface.type === "zero") {
+        drag = Math.min(drag, .035);
+        acceleration = Math.max(acceleration, 82);
+        maxSpeed = Math.max(maxSpeed, 130 * speedFactor);
+      }
       boat.vx += Math.cos(boat.angle) * thrust * acceleration * speedFactor * dt + magneticX * dt;
       boat.vy += Math.sin(boat.angle) * thrust * acceleration * speedFactor * dt + magneticY * dt;
       const damping = Math.exp(-drag * dt);
@@ -1482,19 +1694,35 @@
         state.navigation.collisionContact = false;
       }
     } else {
-      const margin = 30;
-      if (boat.x < margin || boat.x > state.width - margin || boat.y < margin || boat.y > state.height - margin) { endGame(false); return; }
-      const normalizedY = boat.y / state.height;
-      const leftShore = shorelineX(shorelines.left, normalizedY) * state.width;
-      const rightShore = shorelineX(shorelines.right, normalizedY) * state.width;
-      if (boat.x < leftShore + 8 || boat.x > rightShore - 8) { endGame(false); return; }
-      for (const [x, y] of level.rocks) {
-        if (Math.hypot(boat.x - x * state.width, boat.y - y * state.height) < 19) { endGame(false); return; }
-      }
-      const islandScale = Math.min(state.width, state.height);
-      for (const island of islands) {
-        const islandX = island.x * state.width, islandY = island.y * state.height;
-        if (Math.hypot(boat.x - islandX, boat.y - islandY) < island.radius * islandScale * .76 + 8) { endGame(false); return; }
+      const blockedGate = state.level === 2 ? getFrictionGateCollision(oldX, oldY, boat.x, boat.y, now) : null;
+      if (blockedGate) {
+        boat.x = oldX;
+        const gateY = blockedGate.gate.y * state.height;
+        boat.y = oldY + (oldY < gateY ? -2 : 2);
+        boat.vx *= -.18;
+        boat.vy *= -.18;
+        boat.speed = Math.hypot(boat.vx, boat.vy);
+        state.frictionFeedback = !blockedGate.switchArmed
+          ? `GATE ${blockedGate.index + 1} SEALED · ARM SWITCH ${blockedGate.index + 1}`
+          : !blockedGate.inOpening
+            ? `GATE ${blockedGate.index + 1} · ALIGN WITH MARKED OPENING`
+            : `GATE ${blockedGate.index + 1} · ${blockedGate.gate.mode.toUpperCase()} MODE REQUIRED`;
+        state.frictionFeedbackUntil = now + 1400;
+      } else {
+        const margin = 30;
+        if (boat.x < margin || boat.x > state.width - margin || boat.y < margin || boat.y > state.height - margin) { endGame(false); return; }
+        const normalizedY = boat.y / state.height;
+        const leftShore = shorelineX(shorelines.left, normalizedY) * state.width;
+        const rightShore = shorelineX(shorelines.right, normalizedY) * state.width;
+        if (boat.x < leftShore + 8 || boat.x > rightShore - 8) { endGame(false); return; }
+        for (const [x, y] of level.rocks) {
+          if (Math.hypot(boat.x - x * state.width, boat.y - y * state.height) < 19) { endGame(false); return; }
+        }
+        const islandScale = Math.min(state.width, state.height);
+        for (const island of islands) {
+          const islandX = island.x * state.width, islandY = island.y * state.height;
+          if (Math.hypot(boat.x - islandX, boat.y - islandY) < island.radius * islandScale * .76 + 8) { endGame(false); return; }
+        }
       }
     }
     const goalX = level.goal[0] * state.width, goalY = level.goal[1] * state.height;
@@ -1520,20 +1748,10 @@
     const distance = Math.hypot(goal[0] * state.width - state.boat.x, goal[1] * state.height - state.boat.y);
     document.getElementById("course-distance").textContent = `${Math.round(distance / 8)} NM`;
     if (state.level === 2) {
-      const zone = getFrictionZone(state.boat.x, state.boat.y);
-      const indicator = document.getElementById("physics-indicator");
-      indicator.hidden = false;
-      indicator.classList.toggle("is-high", zone.type === "high");
-      indicator.classList.toggle("is-zero", zone.type === "zero");
-      indicator.classList.toggle("is-open", zone.type === "open");
-      indicator.textContent = zone.type === "high"
-        ? "HIGH FRICTION · SPEED REDUCED"
-        : zone.type === "zero" ? "ZERO FRICTION · MOMENTUM" : "OPEN WATER · STANDARD DRAG";
-      document.getElementById("course-hint").textContent = zone.type === "high"
-        ? "Short thrusts work best in thick water"
-        : zone.type === "zero" ? "Release thrust early; momentum persists" : "Keep to the marked channel";
+      updateFrictionHud(performance.now());
     } else {
       document.getElementById("physics-indicator").hidden = true;
+      document.getElementById("friction-toggle").hidden = true;
     }
     updateBearingHud();
   }
@@ -1565,6 +1783,7 @@
     }));
     document.getElementById("pause-button").addEventListener("click", pauseGame);
     document.getElementById("pulse-button").addEventListener("click", activatePulse);
+    document.getElementById("friction-toggle").addEventListener("click", switchFrictionMode);
     document.querySelectorAll("[data-needle-turn]").forEach(button => button.addEventListener("click", () => {
       rotateBearing(Number(button.dataset.needleTurn) * 5);
     }));
@@ -1601,6 +1820,11 @@
       if (key === " " && state.scene === "playing") {
         event.preventDefault();
         if (!event.repeat) activatePulse();
+        return;
+      }
+      if (key === "f" && state.scene === "playing" && state.level === 2) {
+        event.preventDefault();
+        if (!event.repeat) switchFrictionMode();
         return;
       }
       if (state.scene === "playing" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "q", "e"].includes(key)) event.preventDefault();

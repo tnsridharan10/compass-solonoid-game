@@ -324,6 +324,12 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
 .course-card { display: grid; gap: 6px; text-align: right; font-size: 8px; }
 .course-card strong { color: var(--brass); font-size: 20px; font-weight: 400; letter-spacing: .04em; }
 .course-card span { color: var(--muted); font-size: 8px; }
+.friction-toggle { justify-self: end; padding: 5px 6px; border: 1px solid rgba(224, 181, 118, .55); background: rgba(224, 181, 118, .1); color: #e0b576; font: 7px var(--mono); letter-spacing: .04em; cursor: pointer; transition: background .2s, color .2s, border-color .2s, opacity .2s; }
+.friction-toggle[hidden] { display: none; }
+.friction-toggle.is-zero { border-color: rgba(155, 213, 208, .6); background: rgba(155, 213, 208, .1); color: #9bd5d0; }
+.friction-toggle.is-switching { animation: friction-field-flip .65s ease-in-out; }
+.friction-toggle:disabled { opacity: .58; cursor: wait; }
+@keyframes friction-field-flip { 50% { opacity: .35; transform: scale(.94); box-shadow: 0 0 14px currentColor; } }
 .course-card .physics-indicator { color: var(--faint); font: 7px var(--mono); letter-spacing: .04em; }
 .course-card .physics-indicator.is-high { color: #e0b576; }
 .course-card .physics-indicator.is-zero { color: #9bd5d0; text-shadow: 0 0 7px rgba(114, 204, 198, .35); }
