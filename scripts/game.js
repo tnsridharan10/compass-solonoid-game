@@ -188,7 +188,8 @@
     motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
     bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600, cooldownLength: 2600,
     pulseStartedAt: 0, pulseGrade: "", fieldDisruptedUntil: 0, pulseFeedbackUntil: 0,
-    maxUnlockedLevel: 1, frameObserver: null,
+    maxUnlockedLevel: 1, completedLevels: levels.map(() => false),
+    highScores: levels.map(() => 0), frameObserver: null,
     navigation: { active: false, elapsed: 0, collisionContact: false, lastCollisionAt: 0, feedback: "", feedbackUntil: 0 },
     rhythm: { startedAt: 0, pausedAt: 0, beatInterval: 3200, perfectWindow: 75, goodWindow: 250, score: 0, combo: 0, bestCombo: 0, attempts: 0, perfect: 0, good: 0, misses: 0, qualityTotal: 0, lastGrade: "", lastPoints: 0, resultMessage: "", resultUntil: 0 },
     rapid: { stationKey: "", closedStationKey: "", until: 0, duration: 7000, feedbackUntil: 0, feedback: "" },
@@ -197,6 +198,7 @@
   };
   const storageKey = "azimuth-settings";
   const progressKey = "azimuth-progress";
+  const highScoresKey = "azimuth-high-scores";
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function createShoreline(start, curves) {
@@ -215,9 +217,12 @@
 
   function loadProgress() {
     try {
-      const saved = JSON.parse(localStorage.getItem(progressKey) || "{}");
+      const saved = JSON.parse(localStorage.getItem(progressKey) || "{}") || {};
       const unlocked = Number(saved.maxUnlockedLevel);
       if (Number.isInteger(unlocked)) state.maxUnlockedLevel = Math.max(1, Math.min(levels.length, unlocked));
+      state.completedLevels = levels.map((_, index) => Array.isArray(saved.completedLevels)
+        ? saved.completedLevels[index] === true
+        : index < state.maxUnlockedLevel - 1);
     } catch (error) {
       console.warn("Azimuth progress could not be loaded.", error);
     }
@@ -225,10 +230,50 @@
 
   function saveProgress() {
     try {
-      localStorage.setItem(progressKey, JSON.stringify({ maxUnlockedLevel: state.maxUnlockedLevel }));
+      localStorage.setItem(progressKey, JSON.stringify({
+        maxUnlockedLevel: state.maxUnlockedLevel,
+        completedLevels: state.completedLevels
+      }));
     } catch (error) {
       console.warn("Azimuth progress could not be saved.", error);
     }
+  }
+
+  function loadHighScores() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(highScoresKey) || "[]");
+      state.highScores = levels.map((_, index) => {
+        const score = Array.isArray(saved) ? Number(saved[index]) : 0;
+        return Number.isSafeInteger(score) && score > 0 ? score : 0;
+      });
+    } catch (error) {
+      console.warn("Azimuth high scores could not be loaded.", error);
+    }
+  }
+
+  function saveHighScores() {
+    try {
+      localStorage.setItem(highScoresKey, JSON.stringify(state.highScores));
+    } catch (error) {
+      console.warn("Azimuth high scores could not be saved.", error);
+    }
+  }
+
+  function markLevelComplete(index) {
+    state.completedLevels[index] = true;
+    state.maxUnlockedLevel = Math.max(
+      state.maxUnlockedLevel,
+      Math.min(levels.length, index + 2)
+    );
+    saveProgress();
+    renderLevels();
+  }
+
+  function recordHighScore(index, score) {
+    const best = state.highScores[index] || 0;
+    if (!Number.isSafeInteger(score) || score <= best) return;
+    state.highScores[index] = score;
+    saveHighScores();
   }
 
   function shorelineX(points, normalizedY) {
@@ -245,15 +290,35 @@
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
+    const previousWidth = state.width;
+    const previousHeight = state.height;
     state.dpr = Math.min(window.devicePixelRatio || 1, 2);
     state.width = rect.width;
     state.height = rect.height;
+    if (previousWidth > 0 && previousHeight > 0 && state.boat.x > 0 && state.boat.y > 0) {
+      const scaleX = rect.width / previousWidth;
+      const scaleY = rect.height / previousHeight;
+      state.boat.x *= scaleX;
+      state.boat.y *= scaleY;
+      if (state.level === 2 || state.level === 4) {
+        state.boat.vx *= scaleX;
+        state.boat.vy *= scaleY;
+        state.boat.speed = Math.hypot(state.boat.vx, state.boat.vy);
+      } else {
+        state.boat.speed *= Math.sqrt(scaleX * scaleY);
+      }
+      [state.frictionCheckpoint, state.storm.checkpoint, state.storm.finalCheckpoint].forEach(point => {
+        if (!point) return;
+        point.x *= scaleX;
+        point.y *= scaleY;
+      });
+    }
     canvas.width = Math.round(rect.width * state.dpr);
     canvas.height = Math.round(rect.height * state.dpr);
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
     if (state.navigation.active && state.scene === "briefing") {
       setBoatAtStart();
-    } else if (state.tutorial.active && state.level === 0) {
+    } else if (state.tutorial.active && state.level === 0 && (previousWidth === 0 || previousHeight === 0 || state.boat.x === 0)) {
       state.boat.x = state.width * .5;
       state.boat.y = state.height * .53;
     } else if (state.scene === "playing" && state.boat.x === 0) setBoatAtStart();
@@ -331,7 +396,11 @@
     if (name === "levels") renderLevels();
     if (name === "play") {
       document.getElementById("game-message").hidden = true;
-      if (state.boat.x === 0 || state.won) startLevel(state.level);
+      if (state.boat.x === 0 || state.won) {
+        startLevel(state.level);
+      } else if (state.rhythm.pausedAt) {
+        resumeGame();
+      }
     }
   }
 
@@ -343,11 +412,16 @@
       button.className = "level-card";
       button.type = "button";
       const unlocked = index < state.maxUnlockedLevel;
+      const completed = state.completedLevels[index];
       if (!unlocked) {
         button.classList.add("is-locked");
         button.disabled = true;
       }
-      button.innerHTML = `<span class="level-index">CHART 0${index + 1} · ${unlocked ? "OPEN" : "LOCKED"}</span><strong>${level.name}</strong><small>${unlocked ? level.region : `CLEAR CHART ${String(index).padStart(2, "0")} TO UNLOCK`}</small>`;
+      if (completed) button.classList.add("is-complete");
+      const status = !unlocked ? "LOCKED" : completed ? "COMPLETE" : "OPEN";
+      const bestScore = state.highScores[index];
+      button.setAttribute("aria-label", `Chart 0${index + 1}, ${level.name}, ${status.toLowerCase()}`);
+      button.innerHTML = `<span class="level-index">CHART 0${index + 1} · ${status}</span><strong>${level.name}</strong><small>${unlocked ? level.region : `CLEAR CHART ${String(index).padStart(2, "0")} TO UNLOCK`}</small><small class="level-best">${bestScore ? `BEST SCORE · ${String(bestScore).padStart(5, "0")}` : "NO CHART RECORD"}</small>`;
       button.addEventListener("click", () => {
         if (index >= state.maxUnlockedLevel) return;
         state.level = index;
@@ -544,6 +618,7 @@
     state.scene = "paused";
     if (state.level === 2 || state.level === 4) updateFrictionHud(state.rhythm.pausedAt);
     showMessage("VOYAGE PAUSED", "Hold position", "The chart room is standing by.", "▶  RESUME VOYAGE", true);
+    document.getElementById("message-restart").hidden = false;
   }
 
   function resumeGame() {
@@ -586,17 +661,14 @@
     document.getElementById("message-action").dataset.goToLevels = "false";
     document.getElementById("game-message").classList.remove("results-mode", "final-victory");
     document.getElementById("results-panel").hidden = true;
+    document.getElementById("message-restart").hidden = true;
     document.getElementById("game-message").hidden = false;
     state.scene = "paused";
   }
 
   function endGame(won) {
     state.won = won;
-    if (won && state.level + 1 < levels.length) {
-      state.maxUnlockedLevel = Math.max(state.maxUnlockedLevel, state.level + 2);
-      saveProgress();
-      renderLevels();
-    }
+    if (won) markLevelComplete(state.level);
     const nextChart = levels[(state.level + 1) % levels.length];
     if (won && state.level === 2) {
       const accuracy = state.rhythm.attempts
@@ -606,6 +678,7 @@
       const speedBonus = Math.ceil(state.timer) * 10;
       const accuracyBonus = accuracy * 12;
       state.rhythm.score += speedBonus + accuracyBonus;
+      recordHighScore(state.level, state.rhythm.score);
       state.completion.active = true;
       state.completion.startedAt = performance.now();
       updateHud();
@@ -624,6 +697,7 @@
       const speedBonus = Math.ceil(state.timer) * 10;
       const accuracyBonus = accuracy * 12;
       state.rhythm.score += speedBonus + accuracyBonus;
+      recordHighScore(state.level, state.rhythm.score);
       state.completion.active = true;
       state.completion.startedAt = performance.now();
       updateHud();
@@ -642,6 +716,7 @@
       const speedBonus = Math.ceil(state.timer) * 12;
       const accuracyBonus = accuracy * 15;
       state.rhythm.score += speedBonus + accuracyBonus;
+      recordHighScore(state.level, state.rhythm.score);
       state.completion.active = true;
       state.completion.startedAt = performance.now();
       updateHud();
@@ -3143,6 +3218,10 @@
   function presentResults(accuracy, baseScore, speedBonus, accuracyBonus, unlockLabel, completionText, chartLabel) {
     const resultTime = Math.max(0, Math.ceil(state.timer));
     document.getElementById("results-score").textContent = String(state.rhythm.score).padStart(5, "0");
+    const bestScore = state.highScores[state.level] || 0;
+    const record = document.getElementById("results-record");
+    record.textContent = `CHART BEST · ${String(bestScore).padStart(5, "0")}`;
+    record.classList.toggle("is-record", state.rhythm.score > 0 && state.rhythm.score >= bestScore);
     document.getElementById("results-time").textContent = `${String(Math.floor(resultTime / 60)).padStart(2, "0")}:${String(resultTime % 60).padStart(2, "0")}`;
     document.getElementById("results-accuracy").textContent = `${accuracy}%`;
     document.getElementById("results-base-score").textContent = String(baseScore).padStart(5, "0");
@@ -3172,9 +3251,8 @@
     state.rhythm.score += speedBonus + accuracyBonus;
     state.won = true;
     state.scene = "complete";
-    state.maxUnlockedLevel = Math.max(state.maxUnlockedLevel, Math.min(levels.length, state.level + 2));
-    saveProgress();
-    renderLevels();
+    markLevelComplete(state.level);
+    recordHighScore(state.level, state.rhythm.score);
     state.tutorial.feedback = `${state.tutorial.beginner ? "ALL THREE PINS" : "FIVE-NODE CIRCUIT"} SET · +${speedBonus} TIME BONUS`;
     updateHud();
     updateTutorialHud(now);
@@ -3483,6 +3561,7 @@
   function init() {
     loadSettings();
     loadProgress();
+    loadHighScores();
     renderLevels();
     resize();
     window.addEventListener("resize", resize);
@@ -3496,6 +3575,7 @@
       else showScreen(target);
     }));
     document.getElementById("pause-button").addEventListener("click", pauseGame);
+    document.getElementById("message-restart").addEventListener("click", () => startLevel(state.level));
     document.getElementById("pulse-button").addEventListener("click", activatePulse);
     document.getElementById("dash-button").addEventListener("click", activateDash);
     document.getElementById("friction-toggle").addEventListener("click", switchFrictionMode);

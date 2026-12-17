@@ -168,6 +168,9 @@ h1 em { font-family: "Playfair Display", Georgia, serif; color: #b6c4ae; font-si
 .level-card .level-index { color: var(--brass); font: 9px var(--mono); }
 .level-card strong { display: block; margin: 19px 0 6px; font-size: 14px; font-weight: 500; }
 .level-card small { color: var(--faint); font: 8px var(--mono); letter-spacing: .07em; }
+.level-card .level-best { display: block; margin-top: 8px; color: var(--brass); }
+.level-card.is-complete { border-color: rgba(136, 204, 174, .38); }
+.level-card.is-complete .level-index { color: var(--mint); }
 .notes-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; margin: 34px 0; }
 .notes-grid article { padding-top: 15px; border-top: 1px solid var(--line); }
 .note-number { color: var(--brass); font: 9px var(--mono); }
@@ -435,6 +438,8 @@ select { min-width: 155px; padding: 9px 11px; border: 1px solid var(--line); bac
 .results-score strong { color: var(--brass); font: 28px var(--mono); }
 .results-score > b { padding-bottom: 4px; color: var(--mint); font: 7px var(--mono); letter-spacing: .08em; }
 .results-completion { margin: 9px 0 0 !important; color: var(--mint) !important; font: 8px var(--mono) !important; letter-spacing: .08em; text-align: center; }
+.results-record { margin: 5px 0 0 !important; color: var(--faint) !important; font: 7px var(--mono) !important; letter-spacing: .1em; text-align: center; }
+.results-record.is-record { color: var(--brass) !important; }
 .results-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; padding: 11px 0 8px; }
 .results-stats span { display: grid; gap: 4px; }
 .results-stats b { color: var(--ink); font: 10px var(--mono); }
