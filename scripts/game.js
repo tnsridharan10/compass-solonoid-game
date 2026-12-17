@@ -30,7 +30,7 @@
       { bearing: 288, x: .69, y: .24 }
     ],
     barriers: [
-      { y: .66, start: .25, end: .61, gap: [.34, .43], pass: "WEST GATE" },
+      { y: .66, start: .25, end: .61, gap: [.31, .46], pass: "WEST GATE" },
       { y: .45, start: .39, end: .79, gap: [.68, .76], pass: "EAST GATE" }
     ],
     currents: [
@@ -73,7 +73,8 @@
     pulseStartedAt: 0, pulseGrade: "", fieldDisruptedUntil: 0, pulseFeedbackUntil: 0,
     maxUnlockedLevel: 1, frameObserver: null,
     navigation: { active: false, elapsed: 0, collisionContact: false, lastCollisionAt: 0, feedback: "", feedbackUntil: 0 },
-    rhythm: { startedAt: 0, pausedAt: 0, beatInterval: 3200, perfectWindow: 75, goodWindow: 250, score: 0, combo: 0, attempts: 0, perfect: 0, good: 0, misses: 0, qualityTotal: 0, lastGrade: "", lastPoints: 0, resultMessage: "", resultUntil: 0 },
+    rhythm: { startedAt: 0, pausedAt: 0, beatInterval: 3200, perfectWindow: 75, goodWindow: 250, score: 0, combo: 0, bestCombo: 0, attempts: 0, perfect: 0, good: 0, misses: 0, qualityTotal: 0, lastGrade: "", lastPoints: 0, resultMessage: "", resultUntil: 0 },
+    completion: { active: false, startedAt: 0 },
     tutorial: { active: false, beginner: false, briefing: false, stations: [], current: 0, feedback: "", feedbackUntil: 0 }
   };
   const storageKey = "azimuth-settings";
@@ -260,6 +261,7 @@
     state.rhythm.pausedAt = 0;
     state.rhythm.score = 0;
     state.rhythm.combo = 0;
+    state.rhythm.bestCombo = 0;
     state.rhythm.attempts = 0;
     state.rhythm.perfect = 0;
     state.rhythm.good = 0;
@@ -269,6 +271,8 @@
     state.rhythm.lastPoints = 0;
     state.rhythm.resultMessage = "";
     state.rhythm.resultUntil = 0;
+    state.completion.active = false;
+    state.completion.startedAt = 0;
     const stationBearings = index === 0 ? [45, 135, 225] : index === 1 ? [0, 72, 144, 216, 288] : [];
     state.navigation.active = index === 1;
     state.navigation.elapsed = 0;
@@ -317,7 +321,7 @@
     if (state.tutorial.active) {
       const briefing = state.tutorial.beginner
         ? ["BEGINNER TRAINING", "Three pins. One rhythm.", "Tune the azimuth needle to the active pin's bearing (within 8°). Press SPACE in the narrow Perfect or wider Good window. A Miss breaks your combo and costs points. Lock all three pins in order before the two-minute timer runs out.", "BEGIN TUTORIAL"]
-        : ["CHART 02 · WIDOW'S REACH", "Navigate the five-node circuit.", "Steer with WASD or the arrow keys to each marked node, then align its bearing and pulse in sequence. Watch the current arrows, avoid moving wreckage and barrier chains, and use the marked gates or charted alternate routes.", "BEGIN LOCKDOWN"];
+        : ["CHART 02 · WIDOW'S REACH", "Navigate the five-node circuit.", "Steer with WASD or the arrow keys to each marked node, then align its bearing and pulse in sequence. Watch the current arrows, avoid moving wreckage and barrier chains, and use the marked gates or charted alternate routes. Finish fast and accurately for bonuses.", "BEGIN LOCKDOWN"];
       showMessage(briefing[0], briefing[1], briefing[2], briefing[3], false);
       state.tutorial.briefing = true;
       state.scene = "briefing";
@@ -367,6 +371,8 @@
     document.getElementById("message-action").dataset.resumable = String(resumable);
     document.getElementById("message-action").dataset.tutorialIntro = "false";
     document.getElementById("message-action").dataset.goToLevels = "false";
+    document.getElementById("game-message").classList.remove("results-mode");
+    document.getElementById("results-panel").hidden = true;
     document.getElementById("game-message").hidden = false;
     state.scene = "paused";
   }
@@ -404,7 +410,7 @@
     drawIslands();
     drawChartDetails();
     if (state.tutorial.active && state.level === 1) drawWideOceanChart();
-    if (state.scene === "playing" || state.scene === "paused") drawLevel();
+    if (state.scene === "playing" || state.scene === "paused" || state.scene === "complete") drawLevel();
   }
 
   function drawGrid() {
@@ -569,6 +575,7 @@
       drawTutorialStations();
       drawPulseEffect();
       drawBoat();
+      drawCompletionAnimation();
       return;
     }
     const level = levels[state.level], w = state.width, h = state.height;
@@ -586,6 +593,41 @@
     drawHarbor(level.goal[0] * w, level.goal[1] * h);
     drawPulseEffect();
     drawBoat();
+    ctx.restore();
+  }
+
+  function drawCompletionAnimation() {
+    if (!state.completion.active) return;
+    const age = performance.now() - state.completion.startedAt;
+    const duration = state.motionReduced ? 700 : 2800;
+    if (age >= duration) {
+      state.completion.active = false;
+      return;
+    }
+    const progress = age / duration;
+    const center = state.boat;
+    ctx.save();
+    ctx.globalAlpha = 1 - progress;
+    ctx.strokeStyle = "#d3b77b";
+    ctx.shadowColor = "#e7d59e";
+    ctx.shadowBlur = state.motionReduced ? 2 : 16;
+    for (let ring = 0; ring < 3; ring++) {
+      const phase = state.motionReduced ? .55 : (progress + ring / 3) % 1;
+      const radius = 8 + phase * Math.min(state.width, state.height) * .22;
+      ctx.globalAlpha = (1 - progress) * (1 - phase) * .75;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(center.x, center.y, radius, 0, Math.PI * 2); ctx.stroke();
+    }
+    const particleCount = state.motionReduced ? 8 : 24;
+    for (let particle = 0; particle < particleCount; particle++) {
+      const angle = particle * Math.PI * 2 / particleCount + progress * 1.5;
+      const distance = 18 + progress * Math.min(state.width, state.height) * (.1 + (particle % 4) * .035);
+      ctx.globalAlpha = (1 - progress) * (.55 + (particle % 3) * .15);
+      ctx.fillStyle = particle % 2 ? "#a4c7a6" : "#f0d99c";
+      ctx.beginPath();
+      ctx.arc(center.x + Math.cos(angle) * distance, center.y + Math.sin(angle) * distance, particle % 4 === 0 ? 2.5 : 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -753,20 +795,20 @@
     const target = getTutorialStationPosition(station);
     const dx = target.x - state.boat.x, dy = target.y - state.boat.y;
     const distance = Math.hypot(dx, dy);
-    if (distance <= Math.max(34, Math.min(state.width, state.height) * .075)) {
+    if (distance <= getNavigationStationRange()) {
       return `ON NODE 0${state.tutorial.current + 1} · SET ${String(station.bearing).padStart(3, "0")}° · PULSE`;
     }
     const bearing = (Math.round((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360)).toString().padStart(3, "0");
-    const drift = getCurrentDrift(state.boat.x, state.boat.y);
-    if (drift.strongest) {
-      const against = dx * drift.strongest.dx + dy * drift.strongest.dy < 0;
-      return `${drift.strongest.name} · ${against ? "STEER INTO THE SET" : "RIDE THE CURRENT"} · NODE ${bearing}°`;
-    }
     const barrier = chartTwo.barriers.find(item =>
       (state.boat.y - item.y * state.height) * (target.y - item.y * state.height) < 0 &&
       Math.abs(state.boat.y - item.y * state.height) < state.height * .18
     );
-    if (barrier) return `BARRIER AHEAD · AIM FOR ${barrier.pass}`;
+    if (barrier) return `BARRIER AHEAD · AIM FOR ${barrier.pass} · NODE ${bearing}°`;
+    const drift = getCurrentDrift(state.boat.x, state.boat.y);
+    if (drift.strongest) {
+      const against = dx * drift.strongest.dx + dy * drift.strongest.dy < 0;
+      return `${drift.strongest.name} · ${against ? "STEER INTO THE SET" : "RIDE THE CURRENT"} · ${bearing}° · ${Math.round(distance / 8)} NM`;
+    }
     return `NODE ${String(state.tutorial.current + 1).padStart(2, "0")} · ${bearing}° · ${Math.round(distance / 8)} NM`;
   }
 
@@ -820,6 +862,10 @@
     };
   }
 
+  function getNavigationStationRange() {
+    return Math.max(34, Math.min(state.width, state.height) * .09);
+  }
+
   function drawTutorialStations() {
     const stations = state.tutorial.stations;
     const active = stations[state.tutorial.current];
@@ -864,6 +910,12 @@
       const isLocked = station.locked;
       const pulse = state.motionReduced ? 0 : Math.sin(state.elapsed * 3) * 2;
       ctx.save();
+      if (isActive && state.navigation.active) {
+        ctx.setLineDash([2, 5]);
+        ctx.strokeStyle = "rgba(164, 199, 166, .5)";
+        ctx.beginPath(); ctx.arc(point.x, point.y, getNavigationStationRange(), 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.globalAlpha = isLocked ? .85 : isActive ? 1 : .35;
       ctx.strokeStyle = isLocked ? "rgba(164, 199, 166, .9)" : isActive ? "rgba(211, 183, 123, .92)" : "rgba(190, 195, 168, .55)";
       ctx.fillStyle = isLocked ? "rgba(164, 199, 166, .16)" : isActive ? "rgba(211, 183, 123, .14)" : "rgba(7, 28, 39, .48)";
@@ -1002,7 +1054,7 @@
     const stationDistance = stationPosition
       ? Math.hypot(stationPosition.x - state.boat.x, stationPosition.y - state.boat.y)
       : 0;
-    const stationRange = Math.max(34, Math.min(state.width, state.height) * .075);
+    const stationRange = getNavigationStationRange();
     const ready = now >= state.cooldownUntil && state.energy >= 30;
     let grade = timing.grade;
     let reason = timing.offset < 0 ? "TOO EARLY" : "TOO LATE";
@@ -1046,6 +1098,10 @@
     state.boat.angle = (state.bearing - 90) * Math.PI / 180;
     state.boat.speed = state.tutorial.active ? 0 : Math.max(state.boat.speed, 32);
     if (state.tutorial.active) resolveStationPulse(now, result);
+    if (state.scene !== "playing") {
+      updateRigHud(now);
+      return;
+    }
     updateHud();
     updateRigHud(now);
     updateRhythmHud(now);
@@ -1086,6 +1142,7 @@
         rhythm.qualityTotal += Math.max(70, 90 - (timing.beatError - rhythm.perfectWindow) / range * 20);
       }
       rhythm.combo += 1;
+      rhythm.bestCombo = Math.max(rhythm.bestCombo, rhythm.combo);
       multiplier = Math.min(3, 1 + (rhythm.combo - 1) * .25);
       const base = grade === "PERFECT" ? 150 : 100;
       const precisionBonus = Math.round((1 - timing.beatError / rhythm.goodWindow) * 30);
@@ -1189,22 +1246,51 @@
   }
 
   function finishTutorial(now) {
-    const bonus = Math.ceil(state.timer) * 5;
-    state.rhythm.score += bonus;
+    const isChartTwo = state.level === 1;
+    const accuracy = state.rhythm.attempts
+      ? Math.round(state.rhythm.qualityTotal / state.rhythm.attempts)
+      : 100;
+    const baseScore = state.rhythm.score;
+    const speedBonus = Math.ceil(state.timer) * (isChartTwo ? 8 : 5);
+    const accuracyBonus = isChartTwo ? accuracy * 10 : 0;
+    state.rhythm.score += speedBonus + accuracyBonus;
     state.won = true;
     state.scene = "complete";
     state.maxUnlockedLevel = Math.max(state.maxUnlockedLevel, Math.min(levels.length, state.level + 2));
     saveProgress();
     renderLevels();
-    state.tutorial.feedback = `${state.tutorial.beginner ? "ALL THREE PINS" : "FIVE-NODE CIRCUIT"} SET · +${bonus} TIME BONUS`;
+    state.tutorial.feedback = `${state.tutorial.beginner ? "ALL THREE PINS" : "FIVE-NODE CIRCUIT"} SET · +${speedBonus} TIME BONUS`;
     updateHud();
     updateTutorialHud(now);
     updateRhythmHud(now);
     const nextChart = levels[state.level + 1];
-    const completion = state.tutorial.beginner
+    const completionCopy = state.tutorial.beginner
       ? ["TRAINING COMPLETE", "Three pins set."]
       : ["CHART 02 COMPLETE", "Circuit connected."];
-    showMessage(completion[0], completion[1], `Score ${state.rhythm.score}. Chart 0${state.level + 2} — ${nextChart.name} — is now unlocked.`, "OPEN CHART SELECT", false);
+    if (isChartTwo) {
+      state.completion.active = true;
+      state.completion.startedAt = now;
+      showMessage("CHART 02 COMPLETE", "Five pins locked.", `The circuit is secure. Chart 03 — ${nextChart.name} — is now unlocked.`, "VIEW CHART SELECT", false);
+      const resultTime = Math.max(0, Math.ceil(state.timer));
+      document.getElementById("results-score").textContent = String(state.rhythm.score).padStart(5, "0");
+      document.getElementById("results-time").textContent = `${String(Math.floor(resultTime / 60)).padStart(2, "0")}:${String(resultTime % 60).padStart(2, "0")}`;
+      document.getElementById("results-accuracy").textContent = `${accuracy}%`;
+      document.getElementById("results-base-score").textContent = String(baseScore).padStart(5, "0");
+      document.getElementById("results-speed-bonus").textContent = `+${speedBonus}`;
+      document.getElementById("results-accuracy-bonus").textContent = `+${accuracyBonus}`;
+      document.getElementById("results-combo").textContent = String(state.rhythm.bestCombo).padStart(2, "0");
+      document.getElementById("results-grades").textContent = `${state.rhythm.perfect} PERFECT · ${state.rhythm.good} GOOD · ${state.rhythm.misses} MISS`;
+      const resultsPanel = document.getElementById("results-panel");
+      resultsPanel.hidden = false;
+      document.getElementById("game-message").classList.add("results-mode");
+      resultsPanel.classList.remove("is-revealing");
+      void resultsPanel.offsetWidth;
+      resultsPanel.classList.add("is-revealing");
+      document.getElementById("message-action").dataset.goToLevels = "true";
+      playSignal([660, 880, 1100, 1320]);
+      return;
+    }
+    showMessage(completionCopy[0], completionCopy[1], `Score ${state.rhythm.score}. Chart 0${state.level + 2} — ${nextChart.name} — is now unlocked.`, "OPEN CHART SELECT", false);
     document.getElementById("message-action").dataset.goToLevels = "true";
     playSignal([660, 880, 1100]);
   }
@@ -1254,10 +1340,20 @@
     boat.angle += Math.sin(state.elapsed * .9) * (state.difficulty === "rough" ? .25 : .1) * dt;
     boat.speed = Math.max(-35, Math.min(115 * speedFactor, boat.speed + thrust * 82 * dt));
     boat.speed *= Math.pow(.982, dt * 60);
+    let docking = false;
+    if (state.navigation.active) {
+      const activeStation = state.tutorial.stations[state.tutorial.current];
+      if (activeStation) {
+        const target = getTutorialStationPosition(activeStation);
+        docking = Math.hypot(target.x - boat.x, target.y - boat.y) <= getNavigationStationRange() * 1.35;
+        if (docking) boat.speed *= Math.pow(.025, dt);
+      }
+    }
     const oldX = boat.x, oldY = boat.y;
     const current = state.navigation.active ? getCurrentDrift(boat.x, boat.y) : { x: 0, y: 0 };
-    boat.x += Math.cos(boat.angle) * boat.speed * dt + magneticX * dt + current.x * dt;
-    boat.y += Math.sin(boat.angle) * boat.speed * dt + magneticY * dt + current.y * dt;
+    const currentScale = docking ? .18 : 1;
+    boat.x += Math.cos(boat.angle) * boat.speed * dt + magneticX * dt + current.x * dt * currentScale;
+    boat.y += Math.sin(boat.angle) * boat.speed * dt + magneticY * dt + current.y * dt * currentScale;
     if (state.navigation.active) {
       if (isChartTwoCollision(boat.x, boat.y)) {
         boat.x = oldX;
