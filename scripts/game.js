@@ -21,6 +21,29 @@
     { name: "Dead Reckoning", region: "CAPE FLATTERY · 05", difficulty: "NO SAFE BEARING", start: [.34,.78], goal: [.66,.22], rocks: [[.3,.55],[.43,.28],[.53,.68],[.67,.39],[.76,.62]], buoys: [[.24,.3],[.49,.47],[.73,.25],[.64,.77]] },
     { name: "Last Light", region: "OPEN PACIFIC · 06", difficulty: "FINAL PASSAGE", start: [.34,.18], goal: [.66,.82], rocks: [[.3,.38],[.43,.67],[.52,.3],[.64,.52],[.76,.69]], buoys: [[.25,.68],[.45,.44],[.68,.29],[.76,.59]] }
   ];
+  const chartTwo = {
+    stations: [
+      { bearing: 0, x: .34, y: .82 },
+      { bearing: 72, x: .48, y: .58 },
+      { bearing: 144, x: .69, y: .55 },
+      { bearing: 216, x: .49, y: .36 },
+      { bearing: 288, x: .69, y: .24 }
+    ],
+    barriers: [
+      { y: .66, start: .25, end: .61, gap: [.34, .43], pass: "WEST GATE" },
+      { y: .45, start: .39, end: .79, gap: [.68, .76], pass: "EAST GATE" }
+    ],
+    currents: [
+      { x: .39, y: .72, radiusX: .16, radiusY: .1, dx: 1, dy: -.3, name: "EAST SET" },
+      { x: .62, y: .49, radiusX: .14, radiusY: .12, dx: -.35, dy: -1, name: "NORTH SET" },
+      { x: .49, y: .29, radiusX: .12, radiusY: .08, dx: 1, dy: .25, name: "EAST SET" }
+    ],
+    hazards: [
+      { x: .49, y: .73, axisX: .09, axisY: .025, rate: .72, phase: 0, radius: 13 },
+      { x: .58, y: .53, axisX: .025, axisY: .075, rate: .9, phase: 1.4, radius: 12 },
+      { x: .51, y: .31, axisX: .085, axisY: .02, rate: .62, phase: 2.7, radius: 14 }
+    ]
+  };
   const shorelines = {
     left: createShoreline([.24, 0], [
       [[.19, .1], [.35, .12], [.3, .23]],
@@ -49,6 +72,7 @@
     bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600, cooldownLength: 2600,
     pulseStartedAt: 0, pulseGrade: "", fieldDisruptedUntil: 0, pulseFeedbackUntil: 0,
     maxUnlockedLevel: 1, frameObserver: null,
+    navigation: { active: false, elapsed: 0, collisionContact: false, lastCollisionAt: 0, feedback: "", feedbackUntil: 0 },
     rhythm: { startedAt: 0, pausedAt: 0, beatInterval: 3200, perfectWindow: 75, goodWindow: 250, score: 0, combo: 0, attempts: 0, perfect: 0, good: 0, misses: 0, qualityTotal: 0, lastGrade: "", lastPoints: 0, resultMessage: "", resultUntil: 0 },
     tutorial: { active: false, beginner: false, briefing: false, stations: [], current: 0, feedback: "", feedbackUntil: 0 }
   };
@@ -108,7 +132,9 @@
     canvas.width = Math.round(rect.width * state.dpr);
     canvas.height = Math.round(rect.height * state.dpr);
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
-    if (state.tutorial.active) {
+    if (state.navigation.active && state.scene === "briefing") {
+      setBoatAtStart();
+    } else if (state.tutorial.active && state.level === 0) {
       state.boat.x = state.width * .5;
       state.boat.y = state.height * .53;
     } else if (state.scene === "playing" && state.boat.x === 0) setBoatAtStart();
@@ -244,8 +270,16 @@
     state.rhythm.resultMessage = "";
     state.rhythm.resultUntil = 0;
     const stationBearings = index === 0 ? [45, 135, 225] : index === 1 ? [0, 72, 144, 216, 288] : [];
+    state.navigation.active = index === 1;
+    state.navigation.elapsed = 0;
+    state.navigation.collisionContact = false;
+    state.navigation.lastCollisionAt = 0;
+    state.navigation.feedback = "";
+    state.navigation.feedbackUntil = 0;
     state.tutorial.stations = state.tutorial.active
-      ? stationBearings.map(bearing => ({ bearing, locked: false }))
+      ? index === 1
+        ? chartTwo.stations.map(station => ({ ...station, locked: false }))
+        : stationBearings.map(bearing => ({ bearing, locked: false }))
       : [];
     state.timer = state.tutorial.active ? 120 : state.difficulty === "calm" ? 120 : state.difficulty === "rough" ? 65 : 90;
     state.won = false;
@@ -258,10 +292,12 @@
     state.pulseFeedbackUntil = 0;
     setBoatAtStart();
     if (state.tutorial.active) {
-      state.boat.x = state.width * .5;
-      state.boat.y = state.height * .53;
-      state.boat.speed = 0;
       state.bearing = 0;
+      if (index === 0) {
+        state.boat.x = state.width * .5;
+        state.boat.y = state.height * .53;
+        state.boat.speed = 0;
+      }
     }
     updateBearingHud();
     document.getElementById("hud-level").textContent = `0${index + 1} / ${levels[index].name.toUpperCase()}`;
@@ -270,7 +306,9 @@
     document.getElementById("game-screen").classList.toggle("tutorial-active", state.tutorial.active);
     document.getElementById("puzzle-mode").textContent = state.tutorial.beginner ? "BEGINNER TRAINING" : "FIVE-NODE LINK";
     document.getElementById("course-label").textContent = state.tutorial.active ? "NODES LINKED" : "COURSE TO HARBOR";
-    document.getElementById("course-hint").textContent = state.tutorial.active ? `Lock all ${stationBearings.length} in order` : "Keep to the marked channel";
+    document.getElementById("course-hint").textContent = state.navigation.active
+      ? "Steer to the active node"
+      : state.tutorial.active ? `Lock all ${stationBearings.length} in order` : "Keep to the marked channel";
     document.getElementById("game-message").hidden = true;
     showScreen("play");
     state.lastTime = performance.now();
@@ -279,9 +317,10 @@
     if (state.tutorial.active) {
       const briefing = state.tutorial.beginner
         ? ["BEGINNER TRAINING", "Three pins. One rhythm.", "Tune the azimuth needle to the active pin's bearing (within 8°). Press SPACE in the narrow Perfect or wider Good window. A Miss breaks your combo and costs points. Lock all three pins in order before the two-minute timer runs out.", "BEGIN TUTORIAL"]
-        : ["CHART 02 · WIDOW'S REACH", "Link five magnetic pins.", "This expanded ocean chart has five stations, each with a different magnetic bearing. Tune to the active node and pulse in the Perfect or Good window. Misses break your combo and cost points. Locks activate only in sequence; every completed node stays illuminated and connects to the last.", "BEGIN LOCKDOWN"];
+        : ["CHART 02 · WIDOW'S REACH", "Navigate the five-node circuit.", "Steer with WASD or the arrow keys to each marked node, then align its bearing and pulse in sequence. Watch the current arrows, avoid moving wreckage and barrier chains, and use the marked gates or charted alternate routes.", "BEGIN LOCKDOWN"];
       showMessage(briefing[0], briefing[1], briefing[2], briefing[3], false);
       state.tutorial.briefing = true;
+      state.scene = "briefing";
       document.getElementById("message-action").dataset.tutorialIntro = "true";
       updateTutorialHud(state.lastTime);
       updateRhythmHud(state.lastTime);
@@ -526,6 +565,7 @@
 
   function drawLevel() {
     if (state.tutorial.active) {
+      if (state.level === 1) drawNavigationFeatures();
       drawTutorialStations();
       drawPulseEffect();
       drawBoat();
@@ -547,6 +587,187 @@
     drawPulseEffect();
     drawBoat();
     ctx.restore();
+  }
+
+  function drawNavigationFeatures() {
+    const w = state.width, h = state.height;
+    drawNavigationRoutes();
+    chartTwo.currents.forEach((current, index) => {
+      const x = current.x * w, y = current.y * h;
+      const angle = Math.atan2(current.dy, current.dx);
+      ctx.save();
+      ctx.fillStyle = "rgba(151, 190, 177, .045)";
+      ctx.strokeStyle = "rgba(151, 190, 177, .25)";
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.ellipse(x, y, current.radiusX * w, current.radiusY * h, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = "rgba(164, 199, 205, .65)";
+      ctx.fillStyle = "rgba(164, 199, 205, .72)";
+      for (let arrow = -1; arrow <= 1; arrow++) {
+        const offset = arrow * Math.min(12, h * .018);
+        const drift = state.motionReduced ? 0 : (state.navigation.elapsed * 16 + index * 17) % 18;
+        const ax = -12 + drift;
+        ctx.beginPath(); ctx.moveTo(ax + offset, offset); ctx.lineTo(ax + 10 + offset, offset); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ax + 10 + offset, offset); ctx.lineTo(ax + 5 + offset, offset - 3);
+        ctx.lineTo(ax + 5 + offset, offset + 3); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.fillStyle = "rgba(195, 211, 199, .72)";
+      ctx.font = "7px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(current.name, x, y - current.radiusY * h - 5);
+      ctx.restore();
+    });
+
+    chartTwo.barriers.forEach((barrier, index) => {
+      const y = barrier.y * h;
+      const left = barrier.start * w, right = barrier.end * w;
+      const gapStart = barrier.gap[0] * w, gapEnd = barrier.gap[1] * w;
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(213, 129, 96, .72)";
+      ctx.setLineDash([2, 5]);
+      [[left, gapStart], [gapEnd, right]].forEach(([from, to]) => {
+        ctx.beginPath(); ctx.moveTo(from, y); ctx.lineTo(to, y); ctx.stroke();
+        for (let x = from; x < to; x += 16) {
+          ctx.fillStyle = "rgba(213, 129, 96, .82)";
+          ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+      });
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(164, 199, 166, .68)";
+      ctx.beginPath(); ctx.moveTo(gapStart, y); ctx.lineTo(gapEnd, y); ctx.stroke();
+      ctx.fillStyle = "rgba(211, 183, 123, .75)";
+      ctx.font = "7px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${index + 1} · ${barrier.pass}`, (gapStart + gapEnd) / 2, y - 7);
+      ctx.restore();
+    });
+
+    getMovingHazards().forEach((hazard, index) => {
+      const swell = state.motionReduced ? 0 : Math.sin(state.navigation.elapsed * 3 + index) * 2;
+      drawRock(hazard.x, hazard.y, hazard.radius + swell);
+      ctx.save();
+      ctx.strokeStyle = "rgba(213, 129, 96, .36)";
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath(); ctx.arc(hazard.x, hazard.y, hazard.radius + 9, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    });
+    const level = levels[1];
+    level.rocks.forEach(([x, y], index) => drawRock(x * w, y * h, 11 + (index % 3) * 3));
+    level.buoys.forEach(([x, y], index) => drawBuoy(x * w, y * h, index));
+  }
+
+  function drawNavigationRoutes() {
+    const w = state.width, h = state.height;
+    const routes = [
+      { color: "rgba(164, 199, 166, .28)", label: "WEST PASS", points: [[.34,.82],[.33,.7],[.46,.6],[.56,.55],[.66,.47],[.72,.35],[.66,.18]] },
+      { color: "rgba(211, 183, 123, .23)", label: "EAST PASS", points: [[.34,.82],[.54,.78],[.7,.67],[.74,.54],[.73,.45],[.62,.35],[.66,.18]] }
+    ];
+    routes.forEach(route => {
+      ctx.save();
+      ctx.beginPath();
+      route.points.forEach(([x, y], index) => {
+        if (index === 0) ctx.moveTo(x * w, y * h);
+        else ctx.lineTo(x * w, y * h);
+      });
+      ctx.strokeStyle = route.color;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 7]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = route.color;
+      ctx.font = "7px 'DM Mono', monospace";
+      ctx.fillText(route.label, route.points[2][0] * w, route.points[2][1] * h - 7);
+      ctx.restore();
+    });
+  }
+
+  function getMovingHazards() {
+    return chartTwo.hazards.map(hazard => ({
+      x: (hazard.x + Math.sin(state.navigation.elapsed * hazard.rate + hazard.phase) * hazard.axisX) * state.width,
+      y: (hazard.y + Math.cos(state.navigation.elapsed * hazard.rate + hazard.phase) * hazard.axisY) * state.height,
+      radius: hazard.radius
+    }));
+  }
+
+  function getCurrentDrift(x, y) {
+    let driftX = 0, driftY = 0, strongest = null, strongestInfluence = 0;
+    chartTwo.currents.forEach(current => {
+      const offsetX = (x / state.width - current.x) / current.radiusX;
+      const offsetY = (y / state.height - current.y) / current.radiusY;
+      const distance = Math.hypot(offsetX, offsetY);
+      if (distance >= 1) return;
+      const influence = 1 - distance;
+      const magnitude = 24 * influence;
+      const length = Math.hypot(current.dx, current.dy);
+      driftX += current.dx / length * magnitude;
+      driftY += current.dy / length * magnitude;
+      if (influence > strongestInfluence) {
+        strongest = current;
+        strongestInfluence = influence;
+      }
+    });
+    return { x: driftX, y: driftY, strongest };
+  }
+
+  function isChartTwoCollision(x, y) {
+    const w = state.width, h = state.height;
+    if (x < 30 || x > w - 30 || y < 30 || y > h - 30) return true;
+    const normalizedY = y / h;
+    if (x < shorelineX(shorelines.left, normalizedY) * w + 9 || x > shorelineX(shorelines.right, normalizedY) * w - 9) return true;
+    if (levels[1].rocks.some(([rockX, rockY]) => Math.hypot(x - rockX * w, y - rockY * h) < 23)) return true;
+    const islandScale = Math.min(w, h);
+    if (islands.some(island => Math.hypot(x - island.x * w, y - island.y * h) < island.radius * islandScale * .76 + 10)) return true;
+    if (getMovingHazards().some(hazard => Math.hypot(x - hazard.x, y - hazard.y) < hazard.radius + 12)) return true;
+    return chartTwo.barriers.some(barrier => {
+      const yAtBarrier = barrier.y * h;
+      const insideSpan = x >= barrier.start * w - 12 && x <= barrier.end * w + 12;
+      const insideGate = x >= barrier.gap[0] * w + 10 && x <= barrier.gap[1] * w - 10;
+      return insideSpan && !insideGate && Math.abs(y - yAtBarrier) < 12;
+    });
+  }
+
+  function applyNavigationCollision(now) {
+    if (now - state.navigation.lastCollisionAt < 900) return;
+    state.navigation.lastCollisionAt = now;
+    state.navigation.feedback = "COLLISION · −2.5s / −8% COIL · STEER AROUND";
+    state.navigation.feedbackUntil = now + 1900;
+    state.boat.speed = -Math.max(12, Math.abs(state.boat.speed) * .35);
+    state.timer = Math.max(0, state.timer - 2.5);
+    state.energy = Math.max(0, state.energy - 8);
+    state.pulseStartedAt = now;
+    state.pulseGrade = "MISS";
+    playSignal([165, 120]);
+  }
+
+  function getNavigationHint(now) {
+    if (now < state.navigation.feedbackUntil) return state.navigation.feedback;
+    const station = state.tutorial.stations[state.tutorial.current];
+    if (!station) return "ALL NODES LINKED · CLEAR WATER AHEAD";
+    const target = getTutorialStationPosition(station);
+    const dx = target.x - state.boat.x, dy = target.y - state.boat.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance <= Math.max(34, Math.min(state.width, state.height) * .075)) {
+      return `ON NODE 0${state.tutorial.current + 1} · SET ${String(station.bearing).padStart(3, "0")}° · PULSE`;
+    }
+    const bearing = (Math.round((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360)).toString().padStart(3, "0");
+    const drift = getCurrentDrift(state.boat.x, state.boat.y);
+    if (drift.strongest) {
+      const against = dx * drift.strongest.dx + dy * drift.strongest.dy < 0;
+      return `${drift.strongest.name} · ${against ? "STEER INTO THE SET" : "RIDE THE CURRENT"} · NODE ${bearing}°`;
+    }
+    const barrier = chartTwo.barriers.find(item =>
+      (state.boat.y - item.y * state.height) * (target.y - item.y * state.height) < 0 &&
+      Math.abs(state.boat.y - item.y * state.height) < state.height * .18
+    );
+    if (barrier) return `BARRIER AHEAD · AIM FOR ${barrier.pass}`;
+    return `NODE ${String(state.tutorial.current + 1).padStart(2, "0")} · ${bearing}° · ${Math.round(distance / 8)} NM`;
   }
 
   function drawWideOceanChart() {
@@ -588,6 +809,9 @@
   }
 
   function getTutorialStationPosition(station) {
+    if (state.navigation.active) {
+      return { x: station.x * state.width, y: station.y * state.height };
+    }
     const radius = Math.min(state.width, state.height) * (state.level === 1 ? .3 : .23);
     const angle = station.bearing * Math.PI / 180;
     return {
@@ -621,8 +845,17 @@
       const target = getTutorialStationPosition(active);
       ctx.save();
       ctx.setLineDash([3, 6]);
-      ctx.strokeStyle = "rgba(211, 183, 123, .42)";
+      ctx.strokeStyle = state.navigation.active ? "rgba(164, 199, 166, .5)" : "rgba(211, 183, 123, .42)";
       ctx.beginPath(); ctx.moveTo(state.boat.x, state.boat.y); ctx.lineTo(target.x, target.y); ctx.stroke();
+      if (state.navigation.active) {
+        const direction = Math.atan2(target.y - state.boat.y, target.x - state.boat.x);
+        const arrowDistance = Math.min(42, Math.hypot(target.x - state.boat.x, target.y - state.boat.y) * .45);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(211, 183, 123, .9)";
+        ctx.translate(state.boat.x + Math.cos(direction) * arrowDistance, state.boat.y + Math.sin(direction) * arrowDistance);
+        ctx.rotate(direction);
+        ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -4); ctx.lineTo(-2, 0); ctx.lineTo(-4, 4); ctx.closePath(); ctx.fill();
+      }
       ctx.restore();
     }
     stations.forEach((station, index) => {
@@ -765,6 +998,11 @@
     const timing = getRhythmTiming(now);
     const station = state.tutorial.active ? state.tutorial.stations[state.tutorial.current] : null;
     const bearingError = station ? Math.abs(((state.bearing - station.bearing + 540) % 360) - 180) : 0;
+    const stationPosition = station && state.navigation.active ? getTutorialStationPosition(station) : null;
+    const stationDistance = stationPosition
+      ? Math.hypot(stationPosition.x - state.boat.x, stationPosition.y - state.boat.y)
+      : 0;
+    const stationRange = Math.max(34, Math.min(state.width, state.height) * .075);
     const ready = now >= state.cooldownUntil && state.energy >= 30;
     let grade = timing.grade;
     let reason = timing.offset < 0 ? "TOO EARLY" : "TOO LATE";
@@ -774,6 +1012,9 @@
     } else if (station && bearingError > 8) {
       grade = "MISS";
       reason = `WRONG BEARING · ${String(station.bearing).padStart(3, "0")}°`;
+    } else if (stationPosition && stationDistance > stationRange) {
+      grade = "MISS";
+      reason = "TOO FAR FROM NODE · FOLLOW THE CHART ARROW";
     }
 
     const result = recordRhythmResult(grade, timing, now, reason);
@@ -942,7 +1183,9 @@
     document.getElementById("tutorial-target").textContent = `NEEDLE → ${String(station.bearing).padStart(3, "0")}°`;
     document.getElementById("tutorial-hint").textContent = now < tutorial.feedbackUntil
       ? tutorial.feedback
-      : "Set bearing within 8° · aim for Perfect or Good";
+      : state.navigation.active
+        ? "Navigate to the chart arrow · then align and pulse"
+        : "Set bearing within 8° · aim for Perfect or Good";
   }
 
   function finishTutorial(now) {
@@ -989,7 +1232,7 @@
       else endGame(false);
       return;
     }
-    if (state.tutorial.active) {
+    if (state.tutorial.active && state.level === 0) {
       updateHud();
       updateTutorialHud(now);
       updateRigHud(now);
@@ -1011,21 +1254,34 @@
     boat.angle += Math.sin(state.elapsed * .9) * (state.difficulty === "rough" ? .25 : .1) * dt;
     boat.speed = Math.max(-35, Math.min(115 * speedFactor, boat.speed + thrust * 82 * dt));
     boat.speed *= Math.pow(.982, dt * 60);
-    boat.x += Math.cos(boat.angle) * boat.speed * dt + magneticX * dt;
-    boat.y += Math.sin(boat.angle) * boat.speed * dt + magneticY * dt;
-    const margin = 30;
-    if (boat.x < margin || boat.x > state.width - margin || boat.y < margin || boat.y > state.height - margin) { endGame(false); return; }
-    const normalizedY = boat.y / state.height;
-    const leftShore = shorelineX(shorelines.left, normalizedY) * state.width;
-    const rightShore = shorelineX(shorelines.right, normalizedY) * state.width;
-    if (boat.x < leftShore + 8 || boat.x > rightShore - 8) { endGame(false); return; }
-    for (const [x, y] of level.rocks) {
-      if (Math.hypot(boat.x - x * state.width, boat.y - y * state.height) < 19) { endGame(false); return; }
-    }
-    const islandScale = Math.min(state.width, state.height);
-    for (const island of islands) {
-      const islandX = island.x * state.width, islandY = island.y * state.height;
-      if (Math.hypot(boat.x - islandX, boat.y - islandY) < island.radius * islandScale * .76 + 8) { endGame(false); return; }
+    const oldX = boat.x, oldY = boat.y;
+    const current = state.navigation.active ? getCurrentDrift(boat.x, boat.y) : { x: 0, y: 0 };
+    boat.x += Math.cos(boat.angle) * boat.speed * dt + magneticX * dt + current.x * dt;
+    boat.y += Math.sin(boat.angle) * boat.speed * dt + magneticY * dt + current.y * dt;
+    if (state.navigation.active) {
+      if (isChartTwoCollision(boat.x, boat.y)) {
+        boat.x = oldX;
+        boat.y = oldY;
+        if (!state.navigation.collisionContact) applyNavigationCollision(now);
+        state.navigation.collisionContact = true;
+      } else {
+        state.navigation.collisionContact = false;
+      }
+    } else {
+      const margin = 30;
+      if (boat.x < margin || boat.x > state.width - margin || boat.y < margin || boat.y > state.height - margin) { endGame(false); return; }
+      const normalizedY = boat.y / state.height;
+      const leftShore = shorelineX(shorelines.left, normalizedY) * state.width;
+      const rightShore = shorelineX(shorelines.right, normalizedY) * state.width;
+      if (boat.x < leftShore + 8 || boat.x > rightShore - 8) { endGame(false); return; }
+      for (const [x, y] of level.rocks) {
+        if (Math.hypot(boat.x - x * state.width, boat.y - y * state.height) < 19) { endGame(false); return; }
+      }
+      const islandScale = Math.min(state.width, state.height);
+      for (const island of islands) {
+        const islandX = island.x * state.width, islandY = island.y * state.height;
+        if (Math.hypot(boat.x - islandX, boat.y - islandY) < island.radius * islandScale * .76 + 8) { endGame(false); return; }
+      }
     }
     const goalX = level.goal[0] * state.width, goalY = level.goal[1] * state.height;
     if (Math.hypot(boat.x - goalX, boat.y - goalY) < 24) { endGame(true); return; }
@@ -1039,6 +1295,10 @@
     document.getElementById("hud-timer").textContent = `${minutes}:${seconds}`;
     if (state.tutorial.active) {
       document.getElementById("course-distance").textContent = `${state.tutorial.current}/${state.tutorial.stations.length}`;
+      if (state.navigation.active) {
+        document.getElementById("course-hint").textContent = getNavigationHint(performance.now());
+        updateBearingHud();
+      }
       return;
     }
     const goal = levels[state.level].goal;
@@ -1051,6 +1311,7 @@
     const dt = Math.min((now - (state.lastTime || now)) / 1000, .05);
     state.lastTime = now;
     state.elapsed += dt;
+    if (state.navigation.active && state.scene === "playing") state.navigation.elapsed += dt;
     updateGame(dt);
     resizeChart();
     requestAnimationFrame(frame);
