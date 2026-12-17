@@ -68,6 +68,7 @@
             <article><span class="note-number">03</span><h3>Pulse on the beat</h3><p>Press <kbd>SPACE</kbd> when the moving beat bar enters its gold window. A correct bearing and rhythm are both required.</p></article>
             <article><span class="note-number">04</span><h3>Score & unlock</h3><p>Accurate, on-beat pulses earn points; misses cost points and coil energy. Clear all three pins to unlock Chart 02, where five distinct nodes form a linked circuit across a wider chart. Steer between moving wreckage, pass the marked barrier gates, and follow the current arrows. Finish quickly and accurately for bonuses and unlock Chart 03.</p></article>
             <article><span class="note-number">05</span><h3>Thread the friction pins</h3><p>Chart 03 links six alternating high- and zero-friction zones. Press <kbd>F</kbd> (or the HUD switch) to change mode, then match each pin's state and bearing and pulse on the beat to open its gate. Checkpoints after pins 2 and 4 preserve progress if you collide, but cost time and score. Sliding wrecks clear only in their marked state; finish all six pins and reach harbor to unlock Chart 04.</p></article>
+            <article><span class="note-number">06</span><h3>Ride out the declination storm</h3><p>Chart 04 rotates the compass with periodic declination shifts and strong crosswinds. Read the storm panel, seek green safe zones to stabilize the needle, and compensate for the displayed declination before pulsing. Reach each storm pin and harbor during the alert cycle to unlock Chart 05.</p></article>
           </div>
           <button class="primary-button notes-cta" data-screen="play"><span>▶</span> UNDERSTOOD — SET SAIL</button>
         </section>
@@ -96,6 +97,15 @@
             <p id="tutorial-hint" aria-live="polite">Tune to the target bearing and fire in the Perfect or Good window.</p>
             <div class="tutorial-target-row"><span id="tutorial-target">NEEDLE → 045°</span></div>
           </aside>
+          <aside class="storm-panel" id="storm-panel" hidden aria-label="Declination storm status">
+            <div class="storm-heading"><small>DECLINATION STORM</small><b id="storm-status">FIELD STABLE</b></div>
+            <div class="storm-readout"><span>DECLINATION</span><strong id="storm-declination">0°</strong></div>
+            <div class="storm-readout"><span>WIND</span><strong id="storm-wind">CALM</strong></div>
+            <div class="storm-safe"><span id="storm-safe-status">OUTSIDE SAFE ZONE</span><b id="storm-next-shift">SHIFT 12s</b></div>
+          </aside>
+          <div class="storm-warning" id="storm-warning" role="status" aria-live="polite" hidden>
+            <b>STORM WARNING</b><span>DECLINATION SHIFT INBOUND</span>
+          </div>
           <aside class="solenoid-panel" aria-label="Solenoid rig status">
             <div class="solenoid-heading">
               <span class="solenoid-core" aria-hidden="true"><i></i></span>
