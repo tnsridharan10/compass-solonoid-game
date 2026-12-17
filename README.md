@@ -17,5 +17,5 @@ Then visit `http://localhost:8000`.
 - Choose **Begin Voyage** or select a chart from **Chart Select**.
 - Steer with **WASD** or the arrow keys; use **Escape** or **Space** to pause.
 - On touch screens, use the on-screen helm controls.
-- Avoid rocks and the chart edges, and reach the harbor before the tide runs out.
+- Avoid rocks, islands, shorelines, and chart edges, and reach the harbor before the tide runs out.
 - Magnetic buoys pull your vessel off course. Settings for difficulty, sound, and reduced motion are saved locally.
