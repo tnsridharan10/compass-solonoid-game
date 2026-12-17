@@ -18,8 +18,50 @@
     { name: "Widow's Reach", region: "SALISH SEA · 02", difficulty: "CROSS-CURRENT", start: [.34,.82], goal: [.66,.18], rocks: [[.29,.62],[.42,.43],[.55,.68],[.73,.39]], buoys: [[.33,.31],[.67,.59],[.51,.27]] },
     { name: "Blackwater Cut", region: "OUTER COAST · 03", difficulty: "HEAVY ANOMALY", start: [.34,.84], goal: [.66,.17], rocks: [[.27,.68],[.39,.47],[.53,.71],[.63,.37],[.76,.58]], buoys: [[.34,.3],[.58,.53],[.76,.28]] },
     { name: "The Narrows", region: "COLUMBIA BAR · 04", difficulty: "TIGHT CHANNEL", start: [.34,.19], goal: [.66,.83], rocks: [[.42,.36],[.44,.43],[.56,.59],[.68,.78]], buoys: [[.4,.72],[.58,.32]] },
-    { name: "Dead Reckoning", region: "CAPE FLATTERY · 05", difficulty: "NO SAFE BEARING", start: [.34,.78], goal: [.66,.22], rocks: [[.3,.55],[.43,.28],[.53,.68],[.67,.39],[.76,.62]], buoys: [[.24,.3],[.49,.47],[.73,.25],[.64,.77]] },
-    { name: "Last Light", region: "OPEN PACIFIC · 06", difficulty: "FINAL PASSAGE", start: [.34,.18], goal: [.66,.82], rocks: [[.3,.38],[.43,.67],[.52,.3],[.64,.52],[.76,.69]], buoys: [[.25,.68],[.45,.44],[.68,.29],[.76,.59]] }
+    { name: "The Meridian Engine", region: "ABYSSAL CROWN · 05", difficulty: "FINAL LOCKDOWN", start: [.23,.83], goal: [.77,.17], rocks: [], buoys: [] }
+  ];
+  const finalStations = [
+    { x: .25, y: .72, bearing: 28, mode: "high", label: "OUTER REEF" },
+    { x: .36, y: .52, bearing: 94, mode: "zero", label: "WEST RELAY" },
+    { x: .27, y: .31, bearing: 156, mode: "high", label: "NORTH PASS" },
+    { x: .44, y: .24, bearing: 218, mode: "zero", label: "UPPER ARRAY" },
+    { x: .64, y: .27, bearing: 302, mode: "high", label: "EAST RELAY" },
+    { x: .75, y: .45, bearing: 42, mode: "zero", label: "EAST PASS" },
+    { x: .66, y: .67, bearing: 136, mode: "high", label: "SOUTH ARRAY" },
+    { x: .48, y: .78, bearing: 246, mode: "zero", label: "INNER REEF" }
+  ];
+  const finalFrictionZones = [
+    { type: "high", x: .3, y: .69, radiusX: .12, radiusY: .1, label: "REEF DRAG" },
+    { type: "zero", x: .38, y: .49, radiusX: .11, radiusY: .13, label: "WEST DRIFT" },
+    { type: "high", x: .29, y: .32, radiusX: .11, radiusY: .1, label: "NORTH SHEAR" },
+    { type: "zero", x: .45, y: .25, radiusX: .11, radiusY: .09, label: "UPPER SLIP" },
+    { type: "high", x: .66, y: .31, radiusX: .12, radiusY: .1, label: "EAST DRAG" },
+    { type: "zero", x: .72, y: .47, radiusX: .1, radiusY: .12, label: "EAST DRIFT" },
+    { type: "high", x: .64, y: .67, radiusX: .12, radiusY: .1, label: "SOUTH SHEAR" },
+    { type: "zero", x: .49, y: .75, radiusX: .11, radiusY: .09, label: "INNER SLIP" }
+  ];
+  const finalInterferenceZones = [
+    { x: .5, y: .5, radiusX: .21, radiusY: .22, strength: 16, label: "ENGINE FIELD" },
+    { x: .37, y: .37, radiusX: .09, radiusY: .09, strength: 10, label: "WEST EDDY" },
+    { x: .65, y: .62, radiusX: .1, radiusY: .08, strength: 12, label: "SOUTH EDDY" }
+  ];
+  const finalObstacles = [
+    { x: .31, y: .61, axisX: .05, axisY: .035, rate: .61, phase: .3, radius: 15, label: "REEF WRECK" },
+    { x: .38, y: .36, axisX: .035, axisY: .05, rate: .47, phase: 1.7, radius: 13, label: "DRIFTING SPAR" },
+    { x: .67, y: .39, axisX: .045, axisY: .03, rate: .72, phase: 2.4, radius: 16, label: "IRON HULK" },
+    { x: .64, y: .71, axisX: .055, axisY: .025, rate: .53, phase: .8, radius: 14, label: "FLOATING DEBRIS" },
+    { x: .48, y: .32, axisX: .03, axisY: .04, rate: .66, phase: 2.9, radius: 12, label: "BROKEN ARRAY" }
+  ];
+  const finalRegions = [
+    { x: .31, y: .52, rx: .14, ry: .31, rotation: -.22, label: "WESTERN REACH" },
+    { x: .49, y: .28, rx: .22, ry: .13, rotation: -.08, label: "NORTH SOUND" },
+    { x: .69, y: .49, rx: .14, ry: .31, rotation: .2, label: "EASTERN REACH" },
+    { x: .49, y: .73, rx: .22, ry: .13, rotation: .05, label: "SOUTHERN SOUND" }
+  ];
+  const finalSafeZones = [
+    { x: .25, y: .72, radiusX: .07, radiusY: .06, label: "WEST LEE" },
+    { x: .75, y: .45, radiusX: .06, radiusY: .08, label: "EAST LEE" },
+    { x: .48, y: .78, radiusX: .07, radiusY: .055, label: "SOUTH LEE" }
   ];
   const frictionZones = [
     { type: "high", x: .36, y: .77, radiusX: .14, radiusY: .15, label: "HIGH FRICTION" },
@@ -133,7 +175,8 @@
       lightningUntil: 0, lightningX: .5, nextLightning: 4,
       windAngle: 2.2, windStrength: 18, feedback: "", feedbackUntil: 0,
       collisionContact: false, lastCollisionAt: 0,
-      checkpointIndex: 0, checkpoint: null
+      checkpointIndex: 0, checkpoint: null,
+      finalPinIndex: 0, finalCheckpointIndex: 0, finalCheckpoint: null
     },
     motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
     bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600, cooldownLength: 2600,
@@ -141,7 +184,7 @@
     maxUnlockedLevel: 1, frameObserver: null,
     navigation: { active: false, elapsed: 0, collisionContact: false, lastCollisionAt: 0, feedback: "", feedbackUntil: 0 },
     rhythm: { startedAt: 0, pausedAt: 0, beatInterval: 3200, perfectWindow: 75, goodWindow: 250, score: 0, combo: 0, bestCombo: 0, attempts: 0, perfect: 0, good: 0, misses: 0, qualityTotal: 0, lastGrade: "", lastPoints: 0, resultMessage: "", resultUntil: 0 },
-    rapid: { stationKey: "", until: 0, duration: 7000, feedbackUntil: 0, feedback: "" },
+    rapid: { stationKey: "", closedStationKey: "", until: 0, duration: 7000, feedbackUntil: 0, feedback: "" },
     completion: { active: false, startedAt: 0 },
     tutorial: { active: false, beginner: false, briefing: false, stations: [], current: 0, feedback: "", feedbackUntil: 0 }
   };
@@ -355,10 +398,11 @@
     state.dash.feedbackUntil = 0;
     state.dash.feedback = "";
     state.rapid.stationKey = "";
+    state.rapid.closedStationKey = "";
     state.rapid.until = 0;
     state.rapid.feedbackUntil = 0;
     state.rapid.feedback = "";
-    state.storm.active = index === 3;
+    state.storm.active = index === 3 || index === 4;
     state.storm.elapsed = 0;
     state.storm.nextShift = 12;
     state.storm.warning = false;
@@ -378,6 +422,10 @@
     state.storm.lastCollisionAt = 0;
     state.storm.checkpointIndex = 0;
     state.storm.checkpoint = null;
+    state.storm.finalPinIndex = 0;
+    state.storm.finalCheckpointIndex = 0;
+    state.storm.finalCheckpoint = null;
+    state.storm.nextShift = index === 4 ? 9 : 12;
     const stationBearings = index === 0 ? [45, 135, 225] : index === 1 ? [0, 72, 144, 216, 288] : [];
     state.navigation.active = index === 1;
     state.navigation.elapsed = 0;
@@ -394,7 +442,9 @@
       ? 120
       : state.level === 3
         ? state.difficulty === "calm" ? 150 : state.difficulty === "rough" ? 95 : 120
-        : state.difficulty === "calm" ? 120 : state.difficulty === "rough" ? 65 : 90;
+        : state.level === 4
+          ? state.difficulty === "calm" ? 240 : state.difficulty === "rough" ? 165 : 205
+          : state.difficulty === "calm" ? 120 : state.difficulty === "rough" ? 65 : 90;
     state.won = false;
     state.energy = 100;
     state.cooldownUntil = 0;
@@ -426,20 +476,20 @@
     document.getElementById("hud-level").textContent = `0${index + 1} / ${levels[index].name.toUpperCase()}`;
     document.getElementById("hud-timer-label").textContent = state.tutorial.active
       ? state.tutorial.beginner ? "TRAINING TIME" : "LOCKDOWN TIMER"
-      : index === 2 ? "FRICTION RUN" : index === 3 ? "DECLINATION STORM" : "TIME TO TIDE";
+      : index === 2 ? "FRICTION RUN" : index === 3 ? "DECLINATION STORM" : index === 4 ? "FINAL LOCKDOWN" : "TIME TO TIDE";
     document.getElementById("tutorial-card").hidden = !state.tutorial.active;
     document.getElementById("game-screen").classList.toggle("tutorial-active", state.tutorial.active);
     document.getElementById("puzzle-mode").textContent = state.tutorial.beginner
-      ? "BEGINNER TRAINING" : index === 2 ? "SIX-PIN FRICTION" : "FIVE-NODE LINK";
+      ? "BEGINNER TRAINING" : index === 2 ? "SIX-PIN FRICTION" : index === 4 ? "EIGHT-RELAY ENDGAME" : "FIVE-NODE LINK";
     document.getElementById("course-label").textContent = state.tutorial.active
-      ? "NODES LINKED" : index === 2 ? "SIX-PIN FRICTION RUN" : index === 3 ? "DECLINATION HARBOR RUN" : "COURSE TO HARBOR";
+      ? "NODES LINKED" : index === 2 ? "SIX-PIN FRICTION RUN" : index === 3 ? "DECLINATION HARBOR RUN" : index === 4 ? "MERIDIAN ENGINE RUN" : "COURSE TO HARBOR";
     document.getElementById("course-hint").textContent = state.navigation.active
       ? "Steer to the active node"
       : state.tutorial.active ? `Lock all ${stationBearings.length} in order` : "Keep to the marked channel";
-    document.getElementById("physics-indicator").hidden = state.level !== 2 && state.level !== 3;
-    document.getElementById("friction-toggle").hidden = state.level !== 2 && state.level !== 3;
-    document.getElementById("checkpoint-indicator").hidden = state.level !== 2 && state.level !== 3;
-    document.getElementById("storm-panel").hidden = state.level !== 3;
+    document.getElementById("physics-indicator").hidden = state.level !== 2 && state.level !== 3 && state.level !== 4;
+    document.getElementById("friction-toggle").hidden = state.level !== 2 && state.level !== 3 && state.level !== 4;
+    document.getElementById("checkpoint-indicator").hidden = state.level !== 2 && state.level !== 3 && state.level !== 4;
+    document.getElementById("storm-panel").hidden = state.level !== 3 && state.level !== 4;
     document.getElementById("storm-warning").hidden = true;
     document.getElementById("game-message").hidden = true;
     showScreen("play");
@@ -468,7 +518,7 @@
     if (state.scene !== "playing") return;
     state.rhythm.pausedAt = performance.now();
     state.scene = "paused";
-    if (state.level === 2) updateFrictionHud(state.rhythm.pausedAt);
+    if (state.level === 2 || state.level === 4) updateFrictionHud(state.rhythm.pausedAt);
     showMessage("VOYAGE PAUSED", "Hold position", "The chart room is standing by.", "▶  RESUME VOYAGE", true);
   }
 
@@ -560,13 +610,31 @@
       playSignal([660, 880, 1100, 1320]);
       return;
     }
+    if (won && state.level === 4) {
+      const accuracy = state.rhythm.attempts
+        ? Math.round(state.rhythm.qualityTotal / state.rhythm.attempts)
+        : 100;
+      const baseScore = state.rhythm.score;
+      const speedBonus = Math.ceil(state.timer) * 12;
+      const accuracyBonus = accuracy * 15;
+      state.rhythm.score += speedBonus + accuracyBonus;
+      state.completion.active = true;
+      state.completion.startedAt = performance.now();
+      updateHud();
+      updateRigHud(state.completion.startedAt);
+      showMessage("FINAL CHART COMPLETE", "The Meridian Engine is silent.", "All eight relays are secured. The Abyssal Crown is charted, and every passage is open.", "VIEW FINAL RESULTS", false);
+      presentResults(accuracy, baseScore, speedBonus, accuracyBonus, "ALL CHARTS OPEN", "EIGHT RELAYS · TWO CHECKPOINTS · FINAL PASSAGE COMPLETE", "Chart 05 final results");
+      document.getElementById("message-action").dataset.goToLevels = "true";
+      playSignal([660, 880, 1100, 1320, 1760]);
+      return;
+    }
     const successCopy = won
       ? state.level + 1 < levels.length
         ? `Your crew is safely ashore. Chart 0${state.level + 2} — ${nextChart.name} — is unlocked.`
         : "Your crew has completed the final passage. All charts are open."
       : "The channel is unforgiving. Plot a new course and try again.";
     showMessage(won ? "PASSAGE COMPLETE" : "VOYAGE LOST", won ? "Harbor in sight" : "The sea has claimed the passage", successCopy, won ? "SAIL NEXT CHART" : "RETRY CHART", false);
-    if (state.level === 2) updateFrictionHud(performance.now());
+    if (state.level === 2 || state.level === 4) updateFrictionHud(performance.now());
     document.getElementById("message-action").dataset.resumable = "false";
     playSignal(won ? [880, 1100, 1320] : [330, 260]);
   }
@@ -585,9 +653,9 @@
     drawCoastlines();
     drawIslands();
     drawChartDetails();
-    if (state.level === 3 && ["playing", "paused", "complete"].includes(state.scene)) drawStormWeather();
+    if ((state.level === 3 || state.level === 4) && ["playing", "paused", "complete"].includes(state.scene)) drawStormWeather();
     if (state.tutorial.active && state.level === 1) drawWideOceanChart();
-    if (state.level === 2 && ["playing", "paused", "complete"].includes(state.scene)) drawFrictionZones();
+    if ((state.level === 2 || state.level === 4) && ["playing", "paused", "complete"].includes(state.scene)) drawFrictionZones();
     if (state.scene === "playing" || state.scene === "paused" || state.scene === "complete") drawLevel();
   }
 
@@ -756,6 +824,13 @@
       drawCompletionAnimation();
       return;
     }
+    if (state.level === 4) {
+      drawFinalEnvironment();
+      drawPulseEffect();
+      drawBoat();
+      drawCompletionAnimation();
+      return;
+    }
     const level = levels[state.level], w = state.width, h = state.height;
     ctx.save();
     ctx.setLineDash([7, 7]);
@@ -786,16 +861,17 @@
 
   function drawFrictionZones() {
     const w = state.width, h = state.height;
+    const zones = state.level === 4 ? finalFrictionZones : frictionZones;
     ctx.save();
     ctx.strokeStyle = "rgba(156, 213, 203, .2)";
     ctx.lineWidth = 2;
     ctx.setLineDash([3, 8]);
     ctx.beginPath();
-    ctx.moveTo(frictionZones[0].x * w, frictionZones[0].y * h);
-    frictionZones.slice(1).forEach(zone => ctx.lineTo(zone.x * w, zone.y * h));
+    ctx.moveTo(zones[0].x * w, zones[0].y * h);
+    zones.slice(1).forEach(zone => ctx.lineTo(zone.x * w, zone.y * h));
     ctx.stroke();
     ctx.restore();
-    frictionZones.forEach((zone, index) => {
+    zones.forEach((zone, index) => {
       const x = zone.x * w, y = zone.y * h;
       const radiusX = zone.radiusX * w, radiusY = zone.radiusY * h;
       const highFriction = zone.type === "high";
@@ -839,6 +915,175 @@
     });
   }
 
+  function getMovingFinalObstacles() {
+    return finalObstacles.map(obstacle => ({
+      ...obstacle,
+      x: (obstacle.x + Math.sin(state.storm.elapsed * obstacle.rate + obstacle.phase) * obstacle.axisX) * state.width,
+      y: (obstacle.y + Math.cos(state.storm.elapsed * obstacle.rate + obstacle.phase) * obstacle.axisY) * state.height
+    }));
+  }
+
+  function drawFinalEnvironment() {
+    const w = state.width, h = state.height, scale = Math.min(w, h);
+    ctx.save();
+    ctx.fillStyle = "rgba(25, 62, 70, .12)";
+    ctx.strokeStyle = "rgba(167, 195, 175, .38)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 8]);
+    finalRegions.forEach(region => {
+      ctx.beginPath();
+      ctx.ellipse(region.x * w, region.y * h, region.rx * w, region.ry * h, region.rotation, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(190, 207, 183, .6)";
+      ctx.font = "7px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(region.label, region.x * w, region.y * h - region.ry * h + 13);
+      ctx.fillStyle = "rgba(25, 62, 70, .12)";
+      ctx.setLineDash([4, 8]);
+    });
+    ctx.setLineDash([3, 8]);
+    ctx.strokeStyle = "rgba(211, 183, 123, .58)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(levels[4].start[0] * w, levels[4].start[1] * h);
+    finalStations.forEach(station => ctx.lineTo(station.x * w, station.y * h));
+    ctx.lineTo(levels[4].goal[0] * w, levels[4].goal[1] * h);
+    ctx.stroke();
+    ctx.restore();
+
+    drawMeridianEngine(w * .5, h * .5, scale);
+    drawFinalSafeZones();
+    drawFinalStations();
+    drawFinalObstacles();
+    drawHarbor(levels[4].goal[0] * w, levels[4].goal[1] * h);
+  }
+
+  function drawMeridianEngine(x, y, scale) {
+    const radius = scale * .075;
+    const pulse = state.motionReduced ? 0 : Math.sin(state.storm.elapsed * 2) * 3;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "rgba(5, 18, 27, .88)";
+    ctx.strokeStyle = "rgba(218, 174, 105, .9)";
+    ctx.shadowColor = "rgba(211, 183, 123, .75)";
+    ctx.shadowBlur = state.motionReduced ? 3 : 18;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, radius + pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    for (let ring = 1; ring <= 3; ring++) {
+      ctx.strokeStyle = ring === 2 ? "rgba(142, 223, 217, .8)" : "rgba(211, 183, 123, .56)";
+      ctx.lineWidth = ring === 2 ? 2 : 1;
+      ctx.setLineDash(ring === 2 ? [] : [4, 5]);
+      ctx.beginPath(); ctx.arc(0, 0, radius * (ring / 3) + pulse * .3, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    for (let spoke = 0; spoke < 12; spoke++) {
+      const angle = spoke * Math.PI / 6 + (state.motionReduced ? 0 : state.storm.elapsed * .12);
+      ctx.strokeStyle = spoke % 3 === 0 ? "#e4c57e" : "rgba(146, 205, 194, .62)";
+      ctx.lineWidth = spoke % 3 === 0 ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * radius * .4, Math.sin(angle) * radius * .4);
+      ctx.lineTo(Math.cos(angle) * radius * .9, Math.sin(angle) * radius * .9);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#d5e0c3";
+    ctx.beginPath(); ctx.arc(0, 0, radius * .2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e7d59e";
+    ctx.font = "7px 'DM Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("MERIDIAN", 0, radius + 12);
+    ctx.fillText("ENGINE", 0, radius + 21);
+    ctx.restore();
+  }
+
+  function drawFinalSafeZones() {
+    finalSafeZones.forEach(zone => {
+      const x = zone.x * state.width, y = zone.y * state.height;
+      ctx.save();
+      ctx.fillStyle = "rgba(164, 199, 166, .07)";
+      ctx.strokeStyle = "rgba(164, 199, 166, .52)";
+      ctx.setLineDash([3, 6]);
+      ctx.beginPath(); ctx.ellipse(x, y, zone.radiusX * state.width, zone.radiusY * state.height, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(194, 220, 194, .72)";
+      ctx.font = "6px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`LEE · ${zone.label}`, x, y - zone.radiusY * state.height - 5);
+      ctx.restore();
+    });
+  }
+
+  function drawFinalStations() {
+    const now = performance.now();
+    finalStations.forEach((station, index) => {
+      const x = station.x * state.width, y = station.y * state.height;
+      const locked = index < state.storm.finalPinIndex;
+      const active = index === state.storm.finalPinIndex;
+      const inaccessible = active && !isFinalPinAccessible();
+      const color = locked ? "#a4c7a6" : inaccessible ? "#db8b73" : active ? "#f0d99c" : "#899b91";
+      const pulse = state.motionReduced ? 0 : Math.sin(state.storm.elapsed * 3.5 + index) * 2;
+      ctx.save();
+      ctx.globalAlpha = locked || active ? 1 : .48;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = locked ? "rgba(164, 199, 166, .16)" : "rgba(4, 20, 28, .9)";
+      ctx.lineWidth = active ? 1.5 : 1;
+      ctx.beginPath(); ctx.arc(x, y, (active ? 14 : 10) + pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 6, y); ctx.closePath(); ctx.stroke();
+      if (active && state.rapid.stationKey === `final-${index}`) {
+        const remaining = getRapidWindowRemaining(now) / state.rapid.duration;
+        ctx.strokeStyle = "#f0d99c";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remaining); ctx.stroke();
+      }
+      ctx.fillStyle = color;
+      ctx.font = "6px 'DM Mono', monospace";
+      ctx.textAlign = station.x > .55 ? "right" : "left";
+      const labelX = station.x > .55 ? x - 12 : x + 12;
+      ctx.fillText(`${locked ? "LOCKED" : `PIN 0${index + 1}`} · ${station.mode.toUpperCase()}`, labelX, y - 5);
+      ctx.fillText(`${String(station.bearing).padStart(3, "0")}°`, labelX, y + 5);
+      ctx.restore();
+    });
+  }
+
+  function drawFinalObstacles() {
+    const warning = isStormHazardWarning();
+    const active = areStormHazardsActive();
+    const obstacles = getMovingFinalObstacles();
+    obstacles.forEach(obstacle => {
+      ctx.save();
+      ctx.strokeStyle = warning ? "rgba(226, 154, 130, .72)" : "rgba(226, 154, 130, .32)";
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath(); ctx.arc(obstacle.x, obstacle.y, obstacle.radius + (warning ? 12 : 7), 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      if (active) {
+        ctx.translate(obstacle.x, obstacle.y);
+        ctx.rotate(state.motionReduced ? 0 : state.storm.elapsed * obstacle.rate);
+        ctx.fillStyle = "rgba(39, 51, 56, .96)";
+        ctx.strokeStyle = "#db9c78";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let point = 0; point < 8; point++) {
+          const angle = point * Math.PI / 4;
+          const radius = obstacle.radius * (point % 2 ? .64 : 1);
+          const px = Math.cos(angle) * radius, py = Math.sin(angle) * radius * .7;
+          if (point === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    });
+    if (warning) {
+      ctx.save();
+      ctx.fillStyle = "#e29a82";
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("MAGNETIC SURGE INBOUND · SEEK THE LEE", state.width * .5, state.height * .11);
+      ctx.restore();
+    }
+  }
+
   function drawFrictionWake() {
     const boat = state.boat;
     if (getFrictionZone(boat.x, boat.y).type !== "zero") return;
@@ -864,8 +1109,9 @@
   function getFrictionZone(x, y) {
     let nearestZone = null;
     let nearestDistance = Infinity;
+    const zones = state.level === 4 ? finalFrictionZones : frictionZones;
     const cosine = Math.cos(.18), sine = Math.sin(.18);
-    for (const zone of frictionZones) {
+    for (const zone of zones) {
       const dx = x / state.width - zone.x, dy = y / state.height - zone.y;
       const offsetX = (dx * cosine - dy * sine) / zone.radiusX;
       const offsetY = (dx * sine + dy * cosine) / zone.radiusY;
@@ -957,7 +1203,7 @@
   }
 
   function switchFrictionMode() {
-    if (state.scene !== "playing" || (state.level !== 2 && state.level !== 3)) return;
+    if (state.scene !== "playing" || (state.level !== 2 && state.level !== 3 && state.level !== 4)) return;
     const now = performance.now();
     if (now < state.frictionSwitchCooldownUntil) {
       state.frictionFeedback = `COUPLER RECHARGING · ${((state.frictionSwitchCooldownUntil - now) / 1000).toFixed(1)}s`;
@@ -1014,7 +1260,7 @@
   }
 
   function updateStormHud(now) {
-    if (state.level !== 3) {
+    if (!isStormChart()) {
       document.getElementById("storm-panel").hidden = true;
       document.getElementById("storm-warning").hidden = true;
       return;
@@ -1025,6 +1271,7 @@
     const remaining = Math.max(0, storm.nextShift - storm.elapsed);
     const inTransition = storm.transitionDuration > 0 && storm.elapsed - storm.transitionElapsed < storm.transitionDuration;
     document.getElementById("storm-panel").hidden = false;
+    document.querySelector(".storm-heading small").textContent = state.level === 4 ? "MERIDIAN CORE" : "DECLINATION STORM";
     document.getElementById("storm-status").textContent = storm.warning
       ? "WARNING"
       : inTransition ? "FIELD SHIFTING"
@@ -1044,11 +1291,30 @@
       storm.warning ? "SHIFT NOW" : `SHIFT ${remaining.toFixed(0)}s`;
     const checkpointIndicator = document.getElementById("checkpoint-indicator");
     checkpointIndicator.hidden = false;
-    checkpointIndicator.textContent = storm.checkpointIndex
-      ? `CHECKPOINT · ${storm.checkpointIndex >= 5 ? "02" : "01"}/02`
+    const checkpointIndex = state.level === 4 ? storm.finalCheckpointIndex : storm.checkpointIndex;
+    checkpointIndicator.textContent = checkpointIndex
+      ? `CHECKPOINT · ${checkpointIndex >= 6 ? "02" : "01"}/02`
       : "CHECKPOINT · NONE";
     const warning = document.getElementById("storm-warning");
     warning.hidden = !storm.warning;
+
+    if (state.level === 4) {
+      const finalPin = finalStations[storm.finalPinIndex];
+      if (now < storm.feedbackUntil) {
+        document.getElementById("course-hint").textContent = storm.feedback;
+      } else if (!finalPin) {
+        document.getElementById("course-hint").textContent = "EIGHT RELAYS SET · REACH THE MERIDIAN HARBOR";
+      } else if (!isFinalPinAccessible()) {
+        document.getElementById("course-hint").textContent = `PIN 0${storm.finalPinIndex + 1} HELD · WAIT FOR A CALM WINDOW`;
+      } else if (getRapidWindowRemaining(now) > 0) {
+        document.getElementById("course-hint").textContent =
+          `PIN 0${storm.finalPinIndex + 1} WINDOW · ${Math.ceil(getRapidWindowRemaining(now) / 1000)}s · ${finalPin.mode.toUpperCase()} · ${finalPin.bearing}°`;
+      } else {
+        document.getElementById("course-hint").textContent =
+          `PIN 0${storm.finalPinIndex + 1} · ${finalPin.mode.toUpperCase()} · ${String(finalPin.bearing).padStart(3, "0")}° · FIND THE MARKER`;
+      }
+      return;
+    }
 
     const pin = stormStations[storm.stationIndex];
     if (now < storm.feedbackUntil) {
@@ -1076,7 +1342,7 @@
     const indicator = document.getElementById("physics-indicator");
     const button = document.getElementById("friction-toggle");
     const checkpointIndicator = document.getElementById("checkpoint-indicator");
-    if (state.level !== 2 && state.level !== 3) {
+    if (state.level !== 2 && state.level !== 3 && state.level !== 4) {
       indicator.hidden = true;
       button.hidden = true;
       checkpointIndicator.hidden = true;
@@ -1228,10 +1494,22 @@
     return storm.fromDeclination + (storm.targetDeclination - storm.fromDeclination) * eased;
   }
 
+  function isStormChart() {
+    return state.level === 3 || state.level === 4;
+  }
+
+  function isFinalPinAccessible() {
+    return !areStormHazardsActive() &&
+      !(state.storm.warning ||
+        (state.storm.transitionDuration > 0 &&
+          state.storm.elapsed - state.storm.transitionElapsed < state.storm.transitionDuration));
+  }
+
   function getStormSafeZone(x, y) {
-    if (state.level !== 3) return null;
+    if (!isStormChart()) return null;
     const normalizedX = x / state.width, normalizedY = y / state.height;
-    return stormSafeZones.find(zone => {
+    const zones = state.level === 4 ? finalSafeZones : stormSafeZones;
+    return zones.find(zone => {
       const dx = (normalizedX - zone.x) / zone.radiusX;
       const dy = (normalizedY - zone.y) / zone.radiusY;
       return dx * dx + dy * dy <= 1;
@@ -1239,9 +1517,10 @@
   }
 
   function getStormInterferenceZone(x, y) {
-    if (state.level !== 3) return null;
+    if (!isStormChart()) return null;
     const normalizedX = x / state.width, normalizedY = y / state.height;
-    return stormInterferenceZones.find(zone => {
+    const zones = state.level === 4 ? finalInterferenceZones : stormInterferenceZones;
+    return zones.find(zone => {
       const dx = (normalizedX - zone.x) / zone.radiusX;
       const dy = (normalizedY - zone.y) / zone.radiusY;
       return dx * dx + dy * dy <= 1;
@@ -1249,11 +1528,17 @@
   }
 
   function getStormHazardPhase() {
-    return ((state.storm.elapsed % 16) + 16) % 16;
+    const cycle = state.level === 4 ? 24 : 16;
+    return ((state.storm.elapsed % cycle) + cycle) % cycle;
   }
 
   function getStormIntensity() {
-    if (state.level !== 3) return "CALM";
+    if (!isStormChart()) return "CALM";
+    if (state.level === 4) {
+      if (state.storm.elapsed < 35) return "MODERATE";
+      if (state.storm.elapsed < 90) return "SEVERE";
+      return "EXTREME";
+    }
     if (state.storm.elapsed < 30) return "MODERATE";
     if (state.storm.elapsed < 65) return "SEVERE";
     return "EXTREME";
@@ -1261,18 +1546,23 @@
 
   function isStormHazardWarning() {
     const phase = getStormHazardPhase();
+    if (state.level === 4) return phase >= 3 && phase < 6;
     return phase >= 2 && phase < 4;
   }
 
   function areStormHazardsActive() {
     const phase = getStormHazardPhase();
     const intensity = getStormIntensity();
+    if (state.level === 4) {
+      const activeEnd = intensity === "EXTREME" ? 18 : intensity === "SEVERE" ? 17 : 16;
+      return phase >= 6 && phase < activeEnd;
+    }
     const activeEnd = intensity === "EXTREME" ? 14 : intensity === "SEVERE" ? 13 : 11;
     return phase >= 4 && phase < activeEnd;
   }
 
   function isStormPinAccessible() {
-    return !areStormHazardsActive() &&
+    return isFinalPinAccessible() &&
       !(state.storm.transitionDuration > 0 &&
         state.storm.elapsed - state.storm.transitionElapsed < state.storm.transitionDuration);
   }
@@ -1304,7 +1594,7 @@
   }
 
   function updateStorm(now, dt) {
-    if (!state.storm.active || state.level !== 3) return;
+    if (!state.storm.active || !isStormChart()) return;
     const storm = state.storm;
     storm.elapsed += dt;
     if (!storm.warning && storm.elapsed >= storm.nextShift - 3) {
@@ -1315,21 +1605,26 @@
     }
     if (storm.elapsed >= storm.nextShift) {
       storm.fromDeclination = getStormDeclination();
-      const choices = [-48, -36, -24, 24, 36, 48];
+      const choices = state.level === 4
+        ? [-64, -52, -40, -28, 28, 40, 52, 64]
+        : [-48, -36, -24, 24, 36, 48];
       let target = choices[Math.floor(Math.random() * choices.length)];
       if (Math.abs(target - storm.fromDeclination) < 18) target = target > 0 ? target + 12 : target - 12;
       storm.targetDeclination = Math.max(-52, Math.min(52, target));
       storm.transitionElapsed = storm.elapsed;
-      storm.transitionDuration = state.motionReduced ? 1.2 : 3.8;
+      storm.transitionDuration = state.motionReduced ? 1.2 : state.level === 4 ? 2.8 : 3.8;
       storm.declination = storm.fromDeclination;
       storm.warning = false;
       storm.windAngle = (storm.windAngle + (Math.random() * 2 - 1) * 1.4 + Math.PI * 2) % (Math.PI * 2);
       const intensity = getStormIntensity();
-      const baseWind = intensity === "EXTREME" ? 34 : intensity === "SEVERE" ? 27 : 20;
+      const baseWind = intensity === "EXTREME" ? (state.level === 4 ? 42 : 34)
+        : intensity === "SEVERE" ? (state.level === 4 ? 32 : 27) : 20;
       storm.windStrength = state.difficulty === "calm"
         ? baseWind * .7
         : state.difficulty === "rough" ? baseWind * 1.25 : baseWind;
-      storm.nextShift += 12;
+      storm.nextShift = storm.elapsed + (state.level === 4
+        ? 9 + Math.random() * 7
+        : 12);
       storm.feedback = `DECLINATION SHIFT · ${storm.targetDeclination > 0 ? "+" : ""}${storm.targetDeclination}°`;
       storm.feedbackUntil = now + 2200;
       playSignal([330, 165, 220]);
@@ -1729,6 +2024,58 @@
     playSignal([165, 120]);
   }
 
+  function getFinalCollision(x, y) {
+    const scale = Math.min(state.width, state.height);
+    if (Math.hypot(x - state.width * .5, y - state.height * .5) < scale * .083) {
+      return { label: "MERIDIAN ENGINE FIELD" };
+    }
+    if (areStormHazardsActive()) {
+      const obstacle = getMovingFinalObstacles().find(item =>
+        Math.hypot(x - item.x, y - item.y) < item.radius + 9
+      );
+      if (obstacle) return { label: obstacle.label };
+    }
+    return null;
+  }
+
+  function applyFinalCollision(now, hazard, oldX, oldY) {
+    const storm = state.storm;
+    if (now - storm.lastCollisionAt < 1100) {
+      state.boat.x = oldX;
+      state.boat.y = oldY;
+      state.boat.vx *= -.25;
+      state.boat.vy *= -.25;
+      state.boat.speed = Math.hypot(state.boat.vx, state.boat.vy);
+      return;
+    }
+    storm.lastCollisionAt = now;
+    state.timer = Math.max(0, state.timer - 6);
+    state.energy = Math.max(0, state.energy - 14);
+    state.rhythm.score = Math.max(0, state.rhythm.score - 80);
+    state.cooldownUntil = now + 1500;
+    state.cooldownLength = 1500;
+    state.pulseStartedAt = now;
+    state.pulseGrade = "MISS";
+    if (storm.finalCheckpoint) {
+      state.boat.x = storm.finalCheckpoint.x;
+      state.boat.y = storm.finalCheckpoint.y;
+      state.boat.angle = storm.finalCheckpoint.angle;
+      state.frictionMode = storm.finalCheckpoint.mode;
+      state.timer = Math.max(0, state.timer - 6);
+      state.rhythm.score = Math.max(0, state.rhythm.score - 150);
+      storm.feedback = `${hazard.label} · CHECKPOINT RETURN · -12s / -150`;
+    } else {
+      state.boat.x = oldX - Math.cos(state.boat.angle) * 8;
+      state.boat.y = oldY - Math.sin(state.boat.angle) * 8;
+      storm.feedback = `${hazard.label} · -6s / -14% COIL / -80`;
+    }
+    state.boat.vx *= -.24;
+    state.boat.vy *= -.24;
+    state.boat.speed = Math.hypot(state.boat.vx, state.boat.vy);
+    storm.feedbackUntil = now + 2300;
+    playSignal([165, 120]);
+  }
+
   function isChartTwoCollision(x, y) {
     const w = state.width, h = state.height;
     if (x < 30 || x > w - 30 || y < 30 || y > h - 30) return true;
@@ -1986,7 +2333,7 @@
   }
 
   function updateBearingHud() {
-    const displayedBearing = state.level === 3 ? getStormEffectiveBearing() : state.bearing;
+    const displayedBearing = isStormChart() ? getStormEffectiveBearing() : state.bearing;
     document.getElementById("compass-needle").style.transform = `rotate(${displayedBearing}deg)`;
     document.getElementById("bearing-value").textContent = `${(Math.round(displayedBearing) % 360).toString().padStart(3, "0")}°`;
   }
@@ -2024,6 +2371,9 @@
     } else if (state.level === 3) {
       state.boat.vx = Math.cos(state.boat.angle) * 190;
       state.boat.vy = Math.sin(state.boat.angle) * 190;
+    } else if (state.level === 4) {
+      state.boat.vx = Math.cos(state.boat.angle) * 230;
+      state.boat.vy = Math.sin(state.boat.angle) * 230;
     } else {
       state.boat.speed = Math.max(state.boat.speed, 190);
     }
@@ -2032,7 +2382,7 @@
   }
 
   function updateRapidStationWindow(now) {
-    if (state.level !== 1 && state.level !== 2 && state.level !== 3) return;
+    if (state.level !== 1 && state.level !== 2 && state.level !== 3 && state.level !== 4) return;
     let key = "", position = null, range = 0;
     if (state.level === 1) {
       const station = state.tutorial.stations[state.tutorial.current];
@@ -2055,27 +2405,43 @@
         key = `storm-${state.storm.stationIndex}`;
         range = Math.max(38, Math.min(48, Math.min(state.width, state.height) * .09));
       }
+    } else if (state.level === 4) {
+      const station = finalStations[state.storm.finalPinIndex];
+      if (station && isFinalPinAccessible()) {
+        position = { x: station.x * state.width, y: station.y * state.height };
+        key = `final-${state.storm.finalPinIndex}`;
+        range = getFrictionPinRange();
+      }
     }
     if (!position) {
       if (state.rapid.stationKey) state.rapid.stationKey = "";
+      state.rapid.until = 0;
+      state.rapid.closedStationKey = "";
       return;
     }
     const distance = Math.hypot(position.x - state.boat.x, position.y - state.boat.y);
     if (distance <= range) {
-      if (state.rapid.stationKey !== key) {
+      if (state.rapid.stationKey === key) {
+        if (state.rapid.until && now > state.rapid.until) {
+          state.rapid.stationKey = "";
+          state.rapid.until = 0;
+          state.rapid.closedStationKey = key;
+          state.rapid.feedback = "ACTIVATION WINDOW CLOSED · REPOSITION";
+          state.rapid.feedbackUntil = now + 1800;
+        }
+      } else if (state.rapid.closedStationKey !== key) {
         state.rapid.stationKey = key;
+        state.rapid.duration = state.level === 4 && getStormIntensity() === "EXTREME" ? 6000 : 7000;
         state.rapid.until = now + state.rapid.duration;
-        state.rapid.feedback = "MAGNETIC WINDOW OPEN · 7s";
+        state.rapid.feedback = `MAGNETIC WINDOW OPEN · ${Math.round(state.rapid.duration / 1000)}s`;
         state.rapid.feedbackUntil = now + 1400;
-      } else if (state.rapid.until && now > state.rapid.until) {
-        state.rapid.stationKey = "";
-        state.rapid.until = 0;
-        state.rapid.feedback = "ACTIVATION WINDOW CLOSED · REPOSITION";
-        state.rapid.feedbackUntil = now + 1800;
       }
     } else if (state.rapid.stationKey === key) {
       state.rapid.stationKey = "";
       state.rapid.until = 0;
+      state.rapid.closedStationKey = "";
+    } else if (state.rapid.closedStationKey === key) {
+      state.rapid.closedStationKey = "";
     }
   }
 
@@ -2143,6 +2509,14 @@
     const stormPinBearingError = stormPin
       ? Math.abs(((getStormEffectiveBearing() - stormPin.bearing + 540) % 360) - 180)
       : 0;
+    const finalPin = state.level === 4 ? finalStations[state.storm.finalPinIndex] : null;
+    const finalPinDistance = finalPin
+      ? Math.hypot(finalPin.x * state.width - state.boat.x, finalPin.y * state.height - state.boat.y)
+      : Infinity;
+    const atFinalPin = finalPinDistance <= getFrictionPinRange();
+    const finalPinBearingError = finalPin
+      ? Math.abs(((getStormEffectiveBearing() - finalPin.bearing + 540) % 360) - 180)
+      : 0;
     const stationPosition = station && state.navigation.active ? getTutorialStationPosition(station) : null;
     const stationDistance = stationPosition
       ? Math.hypot(stationPosition.x - state.boat.x, stationPosition.y - state.boat.y)
@@ -2154,12 +2528,16 @@
       (state.level === 1 && stationPosition && stationDistance <= stationRange)
       || atFrictionPin
       || atStormPin
+      || atFinalPin
     );
     let grade = timing.grade;
     let reason = timing.offset < 0 ? "TOO EARLY" : "TOO LATE";
     if (!ready) {
       grade = "MISS";
       reason = "COIL RECHARGING";
+    } else if (state.level === 4 && atFinalPin && !isFinalPinAccessible()) {
+      grade = "MISS";
+      reason = "MERIDIAN PIN TEMPORARILY SEALED · WAIT FOR CALM";
     } else if (requiresRapidWindow && rapidRemaining <= 0) {
       grade = "MISS";
       reason = "MAGNETIC WINDOW CLOSED · DASH TO RE-ENTER";
@@ -2185,6 +2563,18 @@
     } else if (state.level === 3 && stormPin && !atStormPin) {
       grade = "MISS";
       reason = "TOO FAR FROM STORM PIN";
+    } else if (state.level === 4 && !finalPin) {
+      grade = "MISS";
+      reason = "EIGHT RELAYS SET · REACH MERIDIAN HARBOR";
+    } else if (atFinalPin && !isFrictionModeReady(finalPin.mode, now)) {
+      grade = "MISS";
+      reason = `WRONG MODE · SWITCH TO ${finalPin.mode.toUpperCase()} FRICTION`;
+    } else if (atFinalPin && finalPinBearingError > 8) {
+      grade = "MISS";
+      reason = `DECLINATION OFFSET · TARGET ${String(finalPin.bearing).padStart(3, "0")}°`;
+    } else if (state.level === 4 && finalPin && !atFinalPin) {
+      grade = "MISS";
+      reason = "OUTSIDE RELAY RANGE · FOLLOW THE CHART";
     } else if (station && bearingError > 8) {
       grade = "MISS";
       reason = `WRONG BEARING · ${String(station.bearing).padStart(3, "0")}°`;
@@ -2243,6 +2633,23 @@
         state.storm.feedbackUntil = now + 2200;
       }
     }
+    if (atFinalPin && finalPin) {
+      state.storm.finalPinIndex += 1;
+      state.storm.feedback = `${finalPin.label} LOCKED · ${finalPin.mode.toUpperCase()} FIELD`;
+      state.storm.feedbackUntil = now + 1800;
+      if (state.storm.finalPinIndex === 3 || state.storm.finalPinIndex === 6) {
+        state.storm.finalCheckpointIndex = state.storm.finalPinIndex;
+        state.storm.finalCheckpoint = {
+          x: finalPin.x * state.width,
+          y: finalPin.y * state.height,
+          angle: state.boat.angle,
+          mode: state.frictionMode
+        };
+        state.rhythm.score += 175;
+        state.storm.feedback = `ENGINE CHECKPOINT ${state.storm.finalPinIndex === 3 ? "01" : "02"} SECURED · +175`;
+        state.storm.feedbackUntil = now + 2200;
+      }
+    }
     if (requiresRapidWindow && rapidRemaining > 0) {
       state.rhythm.score += 75;
       state.rapid.feedback = "RAPID LOCK BONUS · +75";
@@ -2252,7 +2659,7 @@
     }
     if (state.tutorial.active) {
       state.boat.speed = 0;
-    } else if (state.level === 2) {
+    } else if (state.level === 2 || state.level === 4) {
       state.boat.speed = Math.max(Math.hypot(state.boat.vx, state.boat.vy), 32);
       state.boat.vx = Math.cos(state.boat.angle) * state.boat.speed;
       state.boat.vy = Math.sin(state.boat.angle) * state.boat.speed;
@@ -2536,6 +2943,37 @@
         boat.vy *= scale;
         boat.speed = maxSpeed;
       }
+    } else if (state.level === 4) {
+      const surface = getFrictionZone(boat.x, boat.y);
+      const zeroMode = state.frictionMode === "zero";
+      const acceleration = (zeroMode ? 104 : 78) * speedFactor;
+      const drag = zeroMode ? .14 : 1.15;
+      const dashing = now < state.dash.activeUntil;
+      const maxSpeed = (dashing ? 235 : zeroMode ? 142 : 98) * speedFactor;
+      const surfaceFactor = surface.type === "zero" ? 1.14 : surface.type === "high" ? .88 : 1;
+      boat.vx += Math.cos(boat.angle) * thrust * acceleration * surfaceFactor * dt + magneticX * dt;
+      boat.vy += Math.sin(boat.angle) * thrust * acceleration * surfaceFactor * dt + magneticY * dt;
+
+      const engineDx = state.width * .5 - boat.x, engineDy = state.height * .5 - boat.y;
+      const engineDistance = Math.max(50, Math.hypot(engineDx, engineDy));
+      const enginePull = Math.min(42, 3200 / engineDistance);
+      boat.vx += engineDx / engineDistance * enginePull * dt;
+      boat.vy += engineDy / engineDistance * enginePull * dt;
+
+      const safeZone = getStormSafeZone(boat.x, boat.y);
+      const windStrength = state.storm.windStrength * (safeZone ? .28 : 1);
+      boat.vx += Math.cos(state.storm.windAngle) * windStrength * dt;
+      boat.vy += Math.sin(state.storm.windAngle) * windStrength * dt;
+      const damping = Math.exp((dashing ? -.08 : -drag) * dt);
+      boat.vx *= damping;
+      boat.vy *= damping;
+      boat.speed = Math.hypot(boat.vx, boat.vy);
+      if (boat.speed > maxSpeed) {
+        const ratio = maxSpeed / boat.speed;
+        boat.vx *= ratio;
+        boat.vy *= ratio;
+        boat.speed = maxSpeed;
+      }
     } else {
       const stormFrictionFactor = state.level === 3
         ? state.frictionMode === "zero" ? 1.18 : .78
@@ -2555,7 +2993,7 @@
     const oldX = boat.x, oldY = boat.y;
     const current = state.navigation.active ? getCurrentDrift(boat.x, boat.y) : { x: 0, y: 0 };
     const currentScale = docking ? .18 : 1;
-    if (state.level === 2) {
+    if (state.level === 2 || state.level === 4) {
       boat.x += boat.vx * dt;
       boat.y += boat.vy * dt;
     } else {
@@ -2577,6 +3015,15 @@
         state.storm.collisionContact = false;
       }
     }
+    if (state.level === 4) {
+      const finalHazard = getFinalCollision(boat.x, boat.y);
+      const margin = 28;
+      if (finalHazard) {
+        applyFinalCollision(now, finalHazard, oldX, oldY);
+      } else if (boat.x < margin || boat.x > state.width - margin || boat.y < margin || boat.y > state.height - margin) {
+        applyFinalCollision(now, { label: "CHART EDGE" }, oldX, oldY);
+      }
+    }
     if (state.navigation.active) {
       if (isChartTwoCollision(boat.x, boat.y)) {
         boat.x = oldX;
@@ -2586,7 +3033,7 @@
       } else {
         state.navigation.collisionContact = false;
       }
-    } else {
+    } else if (state.level !== 4) {
       const blockedGate = state.level === 2 ? getFrictionGateCollision(oldX, oldY, boat.x, boat.y, now) : null;
       if (blockedGate) {
         boat.x = oldX;
@@ -2646,6 +3093,14 @@
         boat.x = goalX;
         boat.y = goalY - 28;
         boat.speed = 0;
+      } else if (state.level === 4 && state.storm.finalPinIndex < finalStations.length) {
+        state.storm.feedback = `HARBOR SEALED · SET PIN 0${state.storm.finalPinIndex + 1}`;
+        state.storm.feedbackUntil = now + 1800;
+        boat.x = goalX - 28;
+        boat.y = goalY + 28;
+        boat.vx = 0;
+        boat.vy = 0;
+        boat.speed = 0;
       } else {
         endGame(true);
         return;
@@ -2673,7 +3128,7 @@
     document.getElementById("course-distance").textContent = `${Math.round(distance / 8)} NM`;
     if (state.level === 2) {
       updateFrictionHud(performance.now());
-    } else if (state.level === 3) {
+    } else if (state.level === 3 || state.level === 4) {
       updateFrictionHud(performance.now());
       updateStormHud(performance.now());
     } else {
@@ -2751,7 +3206,7 @@
         if (!event.repeat) activatePulse();
         return;
       }
-      if (key === "f" && state.scene === "playing" && (state.level === 2 || state.level === 3)) {
+      if (key === "f" && state.scene === "playing" && (state.level === 2 || state.level === 3 || state.level === 4)) {
         event.preventDefault();
         if (!event.repeat) switchFrictionMode();
         return;
