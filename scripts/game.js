@@ -30,6 +30,8 @@
     { x: .66, y: .67, bearing: 136, mode: "high", label: "SOUTH ARRAY" },
     { x: .48, y: .78, bearing: 246, mode: "zero", label: "INNER REEF" }
   ];
+  const finalFrictionSequence = ["high", "zero", "high", "zero"];
+  const finalSequenceBearings = [12, 132, 252];
   const finalFrictionZones = [
     { type: "high", x: .3, y: .69, radiusX: .12, radiusY: .1, label: "REEF DRAG" },
     { type: "zero", x: .38, y: .49, radiusX: .11, radiusY: .13, label: "WEST DRIFT" },
@@ -177,7 +179,11 @@
       collisionContact: false, lastCollisionAt: 0,
       checkpointIndex: 0, checkpoint: null,
       finalPinIndex: 0, finalCheckpointIndex: 0, finalCheckpoint: null,
-      finalRhythmBand: "MODERATE"
+      finalRhythmBand: "MODERATE", finalStage: 0,
+      finalStageStartedAt: 0, finalStageDuration: 0,
+      finalFrictionIndex: -1, finalFrictionMode: "high",
+      finalFrictionGraceUntil: 0, finalEnergyHitUntil: 0,
+      finalEnergySurgeUntil: 0, finalSequenceIndex: 0
     },
     motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
     bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600, cooldownLength: 2600,
@@ -265,6 +271,7 @@
     document.getElementById("sound-setting").checked = state.sound;
     document.getElementById("motion-setting").checked = state.motionReduced;
     document.getElementById("difficulty").value = state.difficulty;
+    document.getElementById("game-screen").classList.toggle("motion-reduced", state.motionReduced);
     updateSoundButton();
   }
 
@@ -277,6 +284,7 @@
     state.sound = settings.sound;
     state.motionReduced = settings.motionReduced || reducedMotionQuery.matches;
     state.difficulty = settings.difficulty;
+    document.getElementById("game-screen").classList.toggle("motion-reduced", state.motionReduced);
     try {
       localStorage.setItem(storageKey, JSON.stringify(settings));
     } catch (error) {
@@ -427,6 +435,15 @@
     state.storm.finalCheckpointIndex = 0;
     state.storm.finalCheckpoint = null;
     state.storm.finalRhythmBand = "MODERATE";
+    state.storm.finalStage = 0;
+    state.storm.finalStageStartedAt = 0;
+    state.storm.finalStageDuration = 0;
+    state.storm.finalFrictionIndex = -1;
+    state.storm.finalFrictionMode = "high";
+    state.storm.finalFrictionGraceUntil = 0;
+    state.storm.finalEnergyHitUntil = 0;
+    state.storm.finalEnergySurgeUntil = 0;
+    state.storm.finalSequenceIndex = 0;
     state.rhythm.beatInterval = index === 4 ? 3400 : 3200;
     state.rhythm.perfectWindow = 80;
     state.rhythm.goodWindow = 270;
@@ -484,6 +501,7 @@
       : index === 2 ? "FRICTION RUN" : index === 3 ? "DECLINATION STORM" : index === 4 ? "FINAL LOCKDOWN" : "TIME TO TIDE";
     document.getElementById("tutorial-card").hidden = !state.tutorial.active;
     document.getElementById("game-screen").classList.toggle("tutorial-active", state.tutorial.active);
+    document.getElementById("game-screen").classList.toggle("final-challenge-active", index === 4);
     document.getElementById("puzzle-mode").textContent = state.tutorial.beginner
       ? "BEGINNER TRAINING" : index === 2 ? "SIX-PIN FRICTION" : index === 4 ? "EIGHT-RELAY ENDGAME" : "FIVE-NODE LINK";
     document.getElementById("course-label").textContent = state.tutorial.active
@@ -495,6 +513,7 @@
     document.getElementById("friction-toggle").hidden = state.level !== 2 && state.level !== 3 && state.level !== 4;
     document.getElementById("checkpoint-indicator").hidden = state.level !== 2 && state.level !== 3 && state.level !== 4;
     document.getElementById("storm-panel").hidden = state.level !== 3 && state.level !== 4;
+    document.getElementById("final-stage-panel").hidden = index !== 4;
     document.getElementById("storm-warning").hidden = true;
     document.getElementById("game-message").hidden = true;
     showScreen("play");
@@ -565,7 +584,7 @@
     document.getElementById("message-action").dataset.resumable = String(resumable);
     document.getElementById("message-action").dataset.tutorialIntro = "false";
     document.getElementById("message-action").dataset.goToLevels = "false";
-    document.getElementById("game-message").classList.remove("results-mode");
+    document.getElementById("game-message").classList.remove("results-mode", "final-victory");
     document.getElementById("results-panel").hidden = true;
     document.getElementById("game-message").hidden = false;
     state.scene = "paused";
@@ -627,10 +646,22 @@
       state.completion.startedAt = performance.now();
       updateHud();
       updateRigHud(state.completion.startedAt);
-      showMessage("FINAL CHART COMPLETE", "The Meridian Engine is silent.", "All eight relays are secured. The Abyssal Crown is charted, and every passage is open.", "VIEW FINAL RESULTS", false);
-      presentResults(accuracy, baseScore, speedBonus, accuracyBonus, "ALL CHARTS OPEN", "EIGHT RELAYS · TWO CHECKPOINTS · FINAL PASSAGE COMPLETE", "Chart 05 final results");
+      showMessage("FINAL LOCKDOWN COMPLETE", "Three stages. One silent engine.", "Eight outer locks secured. The storm survived. The final solenoid sequence is complete, and every passage is open.", "VIEW FINAL RESULTS", false);
+      presentResults(accuracy, baseScore, speedBonus, accuracyBonus, "ALL CHARTS OPEN", "OUTER LOCKS · STORM SURVIVAL · THREE-PULSE SEQUENCE", "Chart 05 final results");
+      document.getElementById("game-message").classList.add("final-victory");
       document.getElementById("message-action").dataset.goToLevels = "true";
       playSignal([660, 880, 1100, 1320, 1760]);
+      return;
+    }
+    if (!won && state.level === 4) {
+      const failedStage = state.storm.finalStage === 1
+        ? "The storm overwhelmed the changing friction field."
+        : state.storm.finalStage === 2
+          ? "The core sequence countdown expired before all three pulses."
+          : "The outer relays were not secured before the lockdown timer expired.";
+      showMessage("LOCKDOWN FAILED", "The Meridian Engine remains active.", failedStage, "RETRY CHART", false);
+      document.getElementById("message-action").dataset.resumable = "false";
+      playSignal([330, 260]);
       return;
     }
     const successCopy = won
@@ -958,10 +989,42 @@
     ctx.restore();
 
     drawMeridianEngine(w * .5, h * .5, scale);
+    drawFinalSequenceMarkers();
     drawFinalSafeZones();
     drawFinalStations();
     drawFinalObstacles();
     drawHarbor(levels[4].goal[0] * w, levels[4].goal[1] * h);
+  }
+
+  function drawFinalSequenceMarkers() {
+    if (state.storm.finalStage < 2) return;
+    const scale = Math.min(state.width, state.height);
+    const radius = scale * .13;
+    const activeIndex = state.storm.finalSequenceIndex;
+    ctx.save();
+    ctx.strokeStyle = "rgba(211, 183, 123, .34)";
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath(); ctx.arc(state.width * .5, state.height * .5, radius, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    finalSequenceBearings.forEach((bearing, index) => {
+      const angle = bearing * Math.PI / 180;
+      const x = state.width * .5 + Math.sin(angle) * radius;
+      const y = state.height * .5 - Math.cos(angle) * radius;
+      const locked = state.storm.finalStage === 3 || index < activeIndex;
+      const active = state.storm.finalStage === 2 && index === activeIndex;
+      const color = locked ? "#a4c7a6" : active ? "#f0d99c" : "#899b91";
+      ctx.globalAlpha = locked || active ? 1 : .55;
+      ctx.fillStyle = "rgba(5, 23, 31, .92)";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = active ? 2 : 1;
+      ctx.beginPath(); ctx.arc(x, y, active ? 9 : 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.font = "6px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${locked ? "LOCKED" : `CORE 0${index + 1}`}`, x, y - 13);
+      ctx.fillText(`${String(bearing).padStart(3, "0")}°`, x, y + 17);
+    });
+    ctx.restore();
   }
 
   function drawMeridianEngine(x, y, scale) {
@@ -1264,6 +1327,70 @@
     return `ALL ${pinCount} PINS SET · HARBOR AHEAD`;
   }
 
+  function isAtFinalSequenceRing() {
+    const distance = Math.hypot(
+      state.boat.x - state.width * .5,
+      state.boat.y - state.height * .5
+    );
+    const scale = Math.min(state.width, state.height);
+    return distance >= scale * .09 && distance <= scale * .24;
+  }
+
+  function updateFinalChallengeHud(now) {
+    const storm = state.storm;
+    const panel = document.getElementById("final-stage-panel");
+    const label = document.getElementById("final-stage-label");
+    const countdown = document.getElementById("final-stage-countdown");
+    const detail = document.getElementById("final-stage-detail");
+    const meter = document.getElementById("final-stage-progress");
+    const elapsed = Math.max(0, storm.elapsed - storm.finalStageStartedAt);
+    const remaining = Math.max(0, storm.finalStageDuration - elapsed);
+    const remainingText = `00:${String(Math.ceil(remaining)).padStart(2, "0")}`;
+    const shiftIn = Math.max(0, 6 - elapsed % 6);
+    const frictionWarning = storm.finalStage === 1 &&
+      storm.finalFrictionIndex < finalFrictionSequence.length - 1 && shiftIn <= 4;
+    let progress = 0;
+    panel.hidden = state.level !== 4;
+    panel.classList.toggle("is-warning", frictionWarning ||
+      (storm.finalStage > 0 && storm.finalStage < 3 && remaining <= 5));
+
+    if (storm.finalStage === 0) {
+      label.textContent = "STAGE 1/3 · OUTER";
+      countdown.textContent = `${storm.finalPinIndex}/08`;
+      detail.textContent = storm.finalPinIndex < finalStations.length
+        ? `NEXT · ${finalStations[storm.finalPinIndex].label} · ${finalStations[storm.finalPinIndex].mode.toUpperCase()} FRICTION`
+        : "OUTER ARRAY COMPLETE";
+      progress = storm.finalPinIndex / finalStations.length;
+    } else if (storm.finalStage === 1) {
+      label.textContent = "STAGE 2/3 · SURVIVE";
+      countdown.textContent = remainingText;
+      const nextMode = finalFrictionSequence[storm.finalFrictionIndex + 1];
+      detail.textContent = !isFrictionModeReady(storm.finalFrictionMode, now)
+        ? state.frictionMode === storm.finalFrictionMode
+          ? `${storm.finalFrictionMode.toUpperCase()} FIELD SETTLING`
+          : `SWITCH TO ${storm.finalFrictionMode.toUpperCase()} · F · ${Math.ceil(Math.max(0, storm.finalFrictionGraceUntil - storm.elapsed))}s GRACE`
+        : nextMode
+          ? `${storm.finalFrictionMode.toUpperCase()} FIELD · NEXT ${nextMode.toUpperCase()} IN ${Math.ceil(shiftIn)}s`
+          : `${storm.finalFrictionMode.toUpperCase()} FIELD · HOLD THROUGH THE SHIFT`;
+      progress = elapsed / storm.finalStageDuration;
+    } else if (storm.finalStage === 2) {
+      label.textContent = "STAGE 3/3 · CORE";
+      countdown.textContent = remainingText;
+      const bearing = finalSequenceBearings[storm.finalSequenceIndex];
+      detail.textContent = isAtFinalSequenceRing()
+        ? `PULSE ${storm.finalSequenceIndex + 1}/03 · TARGET ${String(bearing).padStart(3, "0")}°`
+        : `APPROACH ENGINE RING · PULSE ${storm.finalSequenceIndex + 1}/03`;
+      progress = storm.finalSequenceIndex / finalSequenceBearings.length;
+    } else {
+      label.textContent = "LOCKDOWN CLEARED";
+      countdown.textContent = "03/03";
+      detail.textContent = "MERIDIAN ENGINE SILENCED";
+      progress = 1;
+    }
+
+    meter.style.width = `${Math.max(0, Math.min(1, progress)) * 100}%`;
+  }
+
   function updateStormHud(now) {
     if (!isStormChart()) {
       document.getElementById("storm-panel").hidden = true;
@@ -1304,11 +1431,24 @@
     warning.hidden = !storm.warning;
 
     if (state.level === 4) {
+      updateFinalChallengeHud(now);
       const finalPin = finalStations[storm.finalPinIndex];
-      if (now < storm.feedbackUntil) {
+      if (storm.finalStage === 1) {
+        const remainingTime = Math.max(0, storm.finalStageDuration -
+          (storm.elapsed - storm.finalStageStartedAt));
+        document.getElementById("course-hint").textContent =
+          `SURVIVE ${Math.ceil(remainingTime)}s · SET ${storm.finalFrictionMode.toUpperCase()} FRICTION`;
+      } else if (storm.finalStage === 2) {
+        const bearing = finalSequenceBearings[storm.finalSequenceIndex];
+        document.getElementById("course-hint").textContent = isAtFinalSequenceRing()
+          ? `SOLENOID ${storm.finalSequenceIndex + 1}/03 · TARGET ${String(bearing).padStart(3, "0")}° · FIRE ON BEAT`
+          : "APPROACH THE MERIDIAN ENGINE RING";
+      } else if (storm.finalStage === 3) {
+        document.getElementById("course-hint").textContent = "THREE-STAGE LOCKDOWN COMPLETE · THE ENGINE IS SILENT";
+      } else if (now < storm.feedbackUntil) {
         document.getElementById("course-hint").textContent = storm.feedback;
       } else if (!finalPin) {
-        document.getElementById("course-hint").textContent = "EIGHT RELAYS SET · REACH THE MERIDIAN HARBOR";
+        document.getElementById("course-hint").textContent = "OUTER ARRAY COMPLETE · PREPARE FOR THE STORM";
       } else if (!isFinalPinAccessible()) {
         document.getElementById("course-hint").textContent = `PIN 0${storm.finalPinIndex + 1} HELD · WAIT FOR A CALM WINDOW`;
       } else if (getRapidWindowRemaining(now) > 0) {
@@ -1578,6 +1718,67 @@
     playSignal(band === "EXTREME" ? [280, 210, 165] : [280, 210]);
   }
 
+  function startFinalStage(stage, now) {
+    const storm = state.storm;
+    storm.finalStage = stage;
+    storm.finalStageStartedAt = storm.elapsed;
+    storm.finalStageDuration = stage === 1 ? 24 : stage === 2 ? 40 : 0;
+    storm.finalFrictionIndex = -1;
+    storm.finalSequenceIndex = 0;
+    if (stage === 1) {
+      state.frictionSwitchCooldownUntil = now;
+      storm.finalFrictionMode = finalFrictionSequence[0];
+      storm.finalFrictionGraceUntil = storm.elapsed + 3.6;
+    } else if (stage === 2) {
+      state.energy = Math.min(100, state.energy + 25);
+      storm.finalEnergySurgeUntil = now + 1800;
+      storm.finalCheckpoint = {
+        x: state.boat.x,
+        y: state.boat.y,
+        angle: state.boat.angle,
+        mode: state.frictionMode
+      };
+      state.rhythm.score += 250;
+      storm.feedback = "STAGE 03 · CORE CHARGED · THREE-PULSE SEQUENCE";
+    } else {
+      storm.feedback = "STAGE 02 · SURVIVE THE STORM · FRICTION SHIFTS INBOUND";
+    }
+    storm.feedbackUntil = now + 3200;
+    playSignal(stage === 2 ? [330, 550, 880, 1320] : [330, 440, 660]);
+  }
+
+  function updateFinalChallenge(now, dt) {
+    const storm = state.storm;
+    if (state.level !== 4) return;
+    if (storm.finalStage === 1) {
+      const elapsed = storm.elapsed - storm.finalStageStartedAt;
+      const frictionIndex = Math.min(
+        finalFrictionSequence.length - 1,
+        Math.floor(elapsed / 6)
+      );
+      if (frictionIndex !== storm.finalFrictionIndex) {
+        storm.finalFrictionIndex = frictionIndex;
+        storm.finalFrictionMode = finalFrictionSequence[frictionIndex];
+        storm.finalFrictionGraceUntil = storm.elapsed + 3.6;
+        storm.feedback = `SURVIVAL SHIFT · SET ${storm.finalFrictionMode.toUpperCase()} FRICTION`;
+        storm.feedbackUntil = now + 2200;
+        playSignal(storm.finalFrictionMode === "zero" ? [550, 880] : [880, 550]);
+      }
+
+      if (state.frictionMode !== storm.finalFrictionMode &&
+          storm.elapsed >= storm.finalFrictionGraceUntil) {
+        state.energy = Math.max(0, state.energy - dt * 26);
+        storm.finalEnergyHitUntil = now + 240;
+      }
+      if (elapsed >= storm.finalStageDuration) startFinalStage(2, now);
+    } else if (storm.finalStage === 2 &&
+        storm.elapsed - storm.finalStageStartedAt >= storm.finalStageDuration) {
+      storm.feedback = "CORE SEQUENCE EXPIRED · LOCKDOWN FAILED";
+      storm.feedbackUntil = now + 2400;
+      endGame(false);
+    }
+  }
+
   function isStormHazardWarning() {
     const phase = getStormHazardPhase();
     if (state.level === 4) return phase >= 3 && phase < 6;
@@ -1632,6 +1833,7 @@
     const storm = state.storm;
     storm.elapsed += dt;
     updateFinalRhythm(now);
+    updateFinalChallenge(now, dt);
     if (!storm.warning && storm.elapsed >= storm.nextShift - 3) {
       storm.warning = true;
       storm.feedback = "STORM WARNING · DECLINATION SHIFT INBOUND";
@@ -1854,29 +2056,57 @@
   function drawCompletionAnimation() {
     if (!state.completion.active) return;
     const age = performance.now() - state.completion.startedAt;
-    const duration = state.motionReduced ? 700 : 2800;
+    const finalVictory = state.level === 4 && state.won;
+    const duration = state.motionReduced ? 700 : finalVictory ? 5200 : 2800;
     if (age >= duration) {
       state.completion.active = false;
       return;
     }
     const progress = age / duration;
-    const center = state.boat;
+    const center = finalVictory
+      ? { x: state.width * .5, y: state.height * .5 }
+      : state.boat;
+    const scale = Math.min(state.width, state.height);
     ctx.save();
+    if (finalVictory) {
+      const flare = ctx.createRadialGradient(center.x, center.y, 0, center.x, center.y, scale * (.12 + progress * .65));
+      flare.addColorStop(0, `rgba(240, 217, 156, ${(1 - progress) * .32})`);
+      flare.addColorStop(1, "rgba(240, 217, 156, 0)");
+      ctx.fillStyle = flare;
+      ctx.fillRect(0, 0, state.width, state.height);
+      ctx.translate(center.x, center.y);
+      ctx.rotate(progress * .35);
+      ctx.strokeStyle = `rgba(240, 217, 156, ${(1 - progress) * .6})`;
+      ctx.lineWidth = 1;
+      for (let ray = 0; ray < 24; ray++) {
+        const angle = ray * Math.PI * 2 / 24;
+        const inner = scale * .08;
+        const outer = scale * (.16 + progress * .34);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+        ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+        ctx.stroke();
+      }
+      ctx.translate(-center.x, -center.y);
+    }
     ctx.globalAlpha = 1 - progress;
     ctx.strokeStyle = "#d3b77b";
     ctx.shadowColor = "#e7d59e";
     ctx.shadowBlur = state.motionReduced ? 2 : 16;
-    for (let ring = 0; ring < 3; ring++) {
-      const phase = state.motionReduced ? .55 : (progress + ring / 3) % 1;
-      const radius = 8 + phase * Math.min(state.width, state.height) * .22;
+    const ringCount = finalVictory ? 7 : 3;
+    for (let ring = 0; ring < ringCount; ring++) {
+      const phase = state.motionReduced ? .55 : (progress + ring / ringCount) % 1;
+      const radius = 8 + phase * scale * (finalVictory ? .48 : .22);
       ctx.globalAlpha = (1 - progress) * (1 - phase) * .75;
       ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(center.x, center.y, radius, 0, Math.PI * 2); ctx.stroke();
     }
-    const particleCount = state.motionReduced ? 8 : 24;
+    const particleCount = state.motionReduced ? 8 : finalVictory ? 64 : 24;
     for (let particle = 0; particle < particleCount; particle++) {
       const angle = particle * Math.PI * 2 / particleCount + progress * 1.5;
-      const distance = 18 + progress * Math.min(state.width, state.height) * (.1 + (particle % 4) * .035);
+      const distance = 18 + progress * scale * (finalVictory
+        ? .16 + (particle % 7) * .045
+        : .1 + (particle % 4) * .035);
       ctx.globalAlpha = (1 - progress) * (.55 + (particle % 3) * .15);
       ctx.fillStyle = particle % 2 ? "#a4c7a6" : "#f0d99c";
       ctx.beginPath();
@@ -2488,7 +2718,8 @@
   function updateRigHud(now) {
     const panel = document.querySelector(".solenoid-panel");
     const cooldownRemaining = Math.max(0, state.cooldownUntil - now);
-    const ready = cooldownRemaining === 0 && state.energy >= 30;
+    const stageLocked = state.level === 4 && state.storm.finalStage === 1;
+    const ready = cooldownRemaining === 0 && state.energy >= 30 && !stageLocked;
     const energy = Math.max(0, Math.min(100, state.energy));
     const cooldownProgress = cooldownRemaining > 0
       ? 1 - (state.cooldownUntil - now) / state.cooldownLength
@@ -2498,16 +2729,25 @@
     document.getElementById("cooldown-fill").style.width = `${Math.max(0, Math.min(100, cooldownProgress * 100))}%`;
     document.getElementById("cooldown-value").textContent = cooldownRemaining > 0
       ? `${(cooldownRemaining / 1000).toFixed(1)}s`
-      : ready ? "READY" : "CHARGING";
+      : stageLocked ? "STORM LOCK" : ready ? "READY" : "CHARGING";
     const pulseStatus = document.getElementById("pulse-status");
     if (now < state.pulseFeedbackUntil) pulseStatus.textContent = "FIELD DISRUPTED";
-    else pulseStatus.textContent = ready ? "COIL READY" : "COIL RECHARGING";
+    else pulseStatus.textContent = stageLocked
+      ? "SEQUENCE LOCKED"
+      : state.level === 4 && state.storm.finalStage === 2
+        ? `CORE PULSE ${state.storm.finalSequenceIndex + 1}/03`
+        : ready ? "COIL READY" : "COIL RECHARGING";
     panel.classList.toggle("is-cooling", !ready && energy >= 30);
     panel.classList.toggle("is-low", energy < 30);
+    panel.classList.toggle("is-energy-hit", now < state.storm.finalEnergyHitUntil);
+    panel.classList.toggle("is-energy-surge", now < state.storm.finalEnergySurgeUntil);
+    panel.classList.toggle("is-final-sequence", state.level === 4 && state.storm.finalStage === 2);
     const button = document.getElementById("pulse-button");
     button.disabled = !ready;
     button.classList.toggle("is-fired", now < state.pulseFeedbackUntil);
-    button.setAttribute("aria-label", ready ? "Fire magnetic pulse with Space" : "Solenoid recharging");
+    button.setAttribute("aria-label", stageLocked
+      ? "Pulse disabled during storm survival"
+      : ready ? "Fire magnetic pulse with Space" : "Solenoid recharging");
     const dashButton = document.getElementById("dash-button");
     const dashCooldown = Math.max(0, state.dash.cooldownUntil - now);
     dashButton.disabled = state.scene !== "playing" || dashCooldown > 0 || state.energy < 28;
@@ -2525,6 +2765,13 @@
   function activatePulse() {
     if (state.scene !== "playing") return;
     const now = performance.now();
+    if (state.level === 4 && state.storm.finalStage === 1) {
+      state.storm.feedback = "SURVIVAL PHASE · HOLD PULSE · SWITCH FRICTION";
+      state.storm.feedbackUntil = now + 1400;
+      updateHud();
+      return;
+    }
+    if (state.level === 4 && state.storm.finalStage === 3) return;
     const timing = getRhythmTiming(now);
     const station = state.tutorial.active ? state.tutorial.stations[state.tutorial.current] : null;
     const bearingError = station ? Math.abs(((state.bearing - station.bearing + 540) % 360) - 180) : 0;
@@ -2544,7 +2791,9 @@
     const stormPinBearingError = stormPin
       ? Math.abs(((getStormEffectiveBearing() - stormPin.bearing + 540) % 360) - 180)
       : 0;
-    const finalPin = state.level === 4 ? finalStations[state.storm.finalPinIndex] : null;
+    const finalPin = state.level === 4 && state.storm.finalStage === 0
+      ? finalStations[state.storm.finalPinIndex]
+      : null;
     const finalPinDistance = finalPin
       ? Math.hypot(finalPin.x * state.width - state.boat.x, finalPin.y * state.height - state.boat.y)
       : Infinity;
@@ -2552,6 +2801,13 @@
     const finalPinBearingError = finalPin
       ? Math.abs(((getStormEffectiveBearing() - finalPin.bearing + 540) % 360) - 180)
       : 0;
+    const finalSequenceBearing = state.storm.finalStage === 2
+      ? finalSequenceBearings[state.storm.finalSequenceIndex]
+      : null;
+    const finalSequenceBearingError = finalSequenceBearing === null
+      ? Infinity
+      : Math.abs(((getStormEffectiveBearing() - finalSequenceBearing + 540) % 360) - 180);
+    const atFinalSequenceRing = state.storm.finalStage === 2 && isAtFinalSequenceRing();
     const stationPosition = station && state.navigation.active ? getTutorialStationPosition(station) : null;
     const stationDistance = stationPosition
       ? Math.hypot(stationPosition.x - state.boat.x, stationPosition.y - state.boat.y)
@@ -2570,7 +2826,8 @@
     if (!ready) {
       grade = "MISS";
       reason = "COIL RECHARGING";
-    } else if (state.level === 4 && atFinalPin && !isFinalPinAccessible()) {
+    } else if (state.level === 4 && state.storm.finalStage === 0 &&
+        atFinalPin && !isFinalPinAccessible()) {
       grade = "MISS";
       reason = "MERIDIAN PIN TEMPORARILY SEALED · WAIT FOR CALM";
     } else if (requiresRapidWindow && rapidRemaining <= 0) {
@@ -2598,18 +2855,25 @@
     } else if (state.level === 3 && stormPin && !atStormPin) {
       grade = "MISS";
       reason = "TOO FAR FROM STORM PIN";
-    } else if (state.level === 4 && !finalPin) {
+    } else if (state.level === 4 && state.storm.finalStage === 0 && !finalPin) {
       grade = "MISS";
-      reason = "EIGHT RELAYS SET · REACH MERIDIAN HARBOR";
+      reason = "OUTER ARRAY COMPLETE · SURVIVE THE STORM";
     } else if (atFinalPin && !isFrictionModeReady(finalPin.mode, now)) {
       grade = "MISS";
       reason = `WRONG MODE · SWITCH TO ${finalPin.mode.toUpperCase()} FRICTION`;
     } else if (atFinalPin && finalPinBearingError > 8) {
       grade = "MISS";
       reason = `DECLINATION OFFSET · TARGET ${String(finalPin.bearing).padStart(3, "0")}°`;
-    } else if (state.level === 4 && finalPin && !atFinalPin) {
+    } else if (state.level === 4 && state.storm.finalStage === 0 && finalPin && !atFinalPin) {
       grade = "MISS";
       reason = "OUTSIDE RELAY RANGE · FOLLOW THE CHART";
+    } else if (state.level === 4 && state.storm.finalStage === 2 && !atFinalSequenceRing) {
+      grade = "MISS";
+      reason = "OUTSIDE ENGINE RING · APPROACH THE CORE";
+    } else if (state.level === 4 && state.storm.finalStage === 2 &&
+        finalSequenceBearingError > 8) {
+      grade = "MISS";
+      reason = `CORE BEARING OFFSET · SET ${String(finalSequenceBearing).padStart(3, "0")}°`;
     } else if (station && bearingError > 8) {
       grade = "MISS";
       reason = `WRONG BEARING · ${String(station.bearing).padStart(3, "0")}°`;
@@ -2668,6 +2932,7 @@
         state.storm.feedbackUntil = now + 2200;
       }
     }
+    let finalVictory = false;
     if (atFinalPin && finalPin) {
       state.storm.finalPinIndex += 1;
       state.storm.feedback = `${finalPin.label} LOCKED · ${finalPin.mode.toUpperCase()} FIELD`;
@@ -2683,6 +2948,25 @@
         state.rhythm.score += 175;
         state.storm.feedback = `ENGINE CHECKPOINT ${state.storm.finalPinIndex === 3 ? "01" : "02"} SECURED · +175`;
         state.storm.feedbackUntil = now + 2200;
+      }
+      if (state.storm.finalPinIndex === finalStations.length) {
+        startFinalStage(1, now);
+      }
+    }
+    if (state.level === 4 && state.storm.finalStage === 2) {
+      state.storm.finalSequenceIndex += 1;
+      state.rhythm.score += 175;
+      if (state.storm.finalSequenceIndex === finalSequenceBearings.length) {
+        state.storm.finalStage = 3;
+        state.storm.finalStageDuration = 0;
+        state.energy = 100;
+        state.storm.finalEnergySurgeUntil = now + 5200;
+        state.storm.feedback = "THREE-STAGE LOCKDOWN CLEARED · MERIDIAN ENGINE SILENCED";
+        state.storm.feedbackUntil = now + 4200;
+        finalVictory = true;
+      } else {
+        state.storm.feedback = `CORE PULSE ${state.storm.finalSequenceIndex}/03 LOCKED · NEXT BEARING ${String(finalSequenceBearings[state.storm.finalSequenceIndex]).padStart(3, "0")}°`;
+        state.storm.feedbackUntil = now + 1800;
       }
     }
     if (requiresRapidWindow && rapidRemaining > 0) {
@@ -2710,6 +2994,7 @@
     updateRigHud(now);
     updateRhythmHud(now);
     playSignal(grade === "PERFECT" ? [660, 990, 1320] : [440, 660]);
+    if (finalVictory) endGame(true);
   }
 
   function getRhythmTiming(now) {
@@ -2924,6 +3209,7 @@
     if (state.scene !== "playing") return;
     const now = performance.now();
     updateStorm(now, dt);
+    if (state.scene !== "playing") return;
     updateRapidStationWindow(now);
     state.energy = Math.min(100, state.energy + dt * 12);
     const rotate = (state.keys.has("e") ? 1 : 0) - (state.keys.has("q") ? 1 : 0);
@@ -3134,8 +3420,12 @@
         boat.x = goalX;
         boat.y = goalY - 28;
         boat.speed = 0;
-      } else if (state.level === 4 && state.storm.finalPinIndex < finalStations.length) {
-        state.storm.feedback = `HARBOR SEALED · SET PIN 0${state.storm.finalPinIndex + 1}`;
+      } else if (state.level === 4 && state.storm.finalStage < 3) {
+        state.storm.feedback = state.storm.finalStage === 0
+          ? `HARBOR SEALED · SET PIN 0${state.storm.finalPinIndex + 1}`
+          : state.storm.finalStage === 1
+            ? "HARBOR SEALED · SURVIVE THE STORM"
+            : "HARBOR SEALED · COMPLETE THE CORE SEQUENCE";
         state.storm.feedbackUntil = now + 1800;
         boat.x = goalX - 28;
         boat.y = goalY + 28;

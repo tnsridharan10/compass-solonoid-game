@@ -69,7 +69,7 @@
             <article><span class="note-number">04</span><h3>Score & unlock</h3><p>Accurate, on-beat pulses earn points; misses cost points and coil energy. Clear all three pins to unlock Chart 02, where five distinct nodes form a linked circuit across a wider chart. Steer between moving wreckage, pass the marked barrier gates, and follow the current arrows. Finish quickly and accurately for bonuses and unlock Chart 03.</p></article>
             <article><span class="note-number">05</span><h3>Thread the friction pins</h3><p>Chart 03 links six alternating high- and zero-friction zones. Press <kbd>F</kbd> (or the HUD switch) to change mode, then match each pin's state and bearing and pulse on the beat to open its gate. Checkpoints after pins 2 and 4 preserve progress if you collide, but cost time and score. Sliding wrecks clear only in their marked state; finish all six pins and reach harbor to unlock Chart 04.</p></article>
             <article><span class="note-number">06</span><h3>Complete the storm run</h3><p>Chart 04 combines declination shifts, crosswinds, friction switching, dash movement, rhythmic pulses, checkpoints, and moving hazards. Secure all seven storm pins during their rapid activation windows. Moderate, severe, and extreme phases shorten safe routes and strengthen wind. Clear the checkpoints at pins 3 and 5, then reach harbor to unlock Chart 05.</p></article>
-            <article><span class="note-number">07</span><h3>Silence the Meridian Engine</h3><p>The final single-screen chart links four ocean regions around the central magnetic engine. Lock all eight relays in order: match the visible bearing after declination and interference, switch to each station's friction mode with <kbd>F</kbd>, and pulse on the beat before the activation window closes. Dash with <kbd>SHIFT</kbd> to reach relays or escape moving wrecks. Storm intensity rises over time; lee zones shelter you, while checkpoints after relays 3 and 6 preserve progress.</p></article>
+            <article><span class="note-number">07</span><h3>Break the three-stage lockdown</h3><p>The final single-screen chart links four ocean regions around the central magnetic engine. Stage 1: lock all eight outer pins in order using each bearing, friction mode, storm window, and rhythm. Stage 2: survive the 24-second storm countdown; friction shifts every six seconds, and the panel warns which mode to set with <kbd>F</kbd>. Mismatched friction drains coil energy. Stage 3: reach the marked engine ring and complete three on-beat pulses at the displayed bearings before the 40-second core countdown expires. Declination and interference still affect alignment. Dash with <kbd>SHIFT</kbd>, use lee zones, and rely on checkpoints after outer pins 3 and 6.</p></article>
           </div>
           <button class="primary-button notes-cta" data-screen="play"><span>▶</span> UNDERSTOOD — SET SAIL</button>
         </section>
@@ -104,6 +104,11 @@
             <div class="storm-readout"><span>WIND</span><strong id="storm-wind">CALM</strong></div>
             <div class="storm-readout"><span>INTENSITY</span><strong id="storm-intensity">MODERATE</strong></div>
             <div class="storm-safe"><span id="storm-safe-status">OUTSIDE SAFE ZONE</span><b id="storm-next-shift">SHIFT 12s</b></div>
+            <div class="final-stage-panel" id="final-stage-panel" hidden>
+              <div class="final-stage-heading"><small id="final-stage-label">STAGE 1/3 · OUTER</small><b id="final-stage-countdown">0/08</b></div>
+              <p id="final-stage-detail">NEXT · OUTER REEF · HIGH FRICTION</p>
+              <div class="final-stage-track"><span id="final-stage-progress"></span></div>
+            </div>
           </aside>
           <div class="storm-warning" id="storm-warning" role="status" aria-live="polite" hidden>
             <b>STORM WARNING</b><span>DECLINATION SHIFT INBOUND</span>
