@@ -54,7 +54,7 @@
           <button class="back-button" data-screen="menu">← BACK TO CHART ROOM</button>
           <p class="eyebrow">SELECT YOUR PASSAGE</p>
           <h2>Choose a chart</h2>
-          <p class="screen-description">Each channel holds a new magnetic anomaly.</p>
+          <p class="screen-description">Clear the three-pin tutorial to unlock Chart 02.</p>
           <div class="level-grid" id="level-grid"></div>
         </section>
 
@@ -63,10 +63,10 @@
           <p class="eyebrow">FIELD GUIDE / 01</p>
           <h2>Captain's notes</h2>
           <div class="notes-grid">
-            <article><span class="note-number">01</span><h3>Trust the chart</h3><p>Your compass needle is drawn to the magnetic buoys. Follow the dotted channel, not the needle.</p></article>
-            <article><span class="note-number">02</span><h3>Mind your wake</h3><p>Steer with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys. Turn the azimuth needle with <kbd>Q</kbd><kbd>E</kbd>.</p></article>
-            <article><span class="note-number">03</span><h3>Fire the solenoid</h3><p>Press <kbd>SPACE</kbd> to pulse in the needle's direction. Pulses use coil energy and need time to recharge.</p></article>
-            <article><span class="note-number">04</span><h3>Make the harbor</h3><p>Reach the green harbor marker to finish the chart. A collision or running out of time ends the voyage.</p></article>
+            <article><span class="note-number">01</span><h3>Three pins, in order</h3><p>Chart 01 is a safe-water tutorial. Activate each pin-lock station in sequence before the 2-minute training timer expires.</p></article>
+            <article><span class="note-number">02</span><h3>Set your azimuth</h3><p>Turn the needle with <kbd>Q</kbd>/<kbd>E</kbd> or the −/+ controls until it matches the active station's displayed bearing (within 8°).</p></article>
+            <article><span class="note-number">03</span><h3>Pulse on the beat</h3><p>Press <kbd>SPACE</kbd> when the moving beat bar enters its gold window. A correct bearing and rhythm are both required.</p></article>
+            <article><span class="note-number">04</span><h3>Score & unlock</h3><p>Accurate, on-beat pulses earn points; misses cost points and coil energy. Clear all three pins to unlock Chart 02. Open-water charts use WASD / arrow keys to steer.</p></article>
           </div>
           <button class="primary-button notes-cta" data-screen="play"><span>▶</span> UNDERSTOOD — SET SAIL</button>
         </section>
@@ -86,9 +86,16 @@
         <section class="screen hud-screen" id="game-screen" hidden aria-label="Voyage in progress">
           <div class="hud-top">
             <div class="hud-chip"><small>CHART</small><b id="hud-level">01 / NORTH CHANNEL</b></div>
-            <div class="hud-chip hud-time"><small>TIME TO TIDE</small><b id="hud-timer">01:30</b></div>
+            <div class="hud-chip hud-time"><small id="hud-timer-label">TIME TO TIDE</small><b id="hud-timer">01:30</b></div>
             <button class="hud-pause" id="pause-button" type="button">Ⅱ <span>PAUSE</span></button>
           </div>
+          <aside class="tutorial-card" id="tutorial-card" hidden aria-label="Three-pin training status">
+            <div class="tutorial-topline"><small>BEGINNER TRAINING</small><b>SCORE <span id="tutorial-score">000</span></b></div>
+            <strong id="tutorial-station">PIN 01 / 03</strong>
+            <p id="tutorial-hint" aria-live="polite">Tune the needle to the target, then pulse on the beat.</p>
+            <div class="tutorial-target-row"><span id="tutorial-target">NEEDLE → 045°</span><b id="tutorial-beat-readout">FIND THE BEAT</b></div>
+            <div class="beat-track" id="beat-track"><span id="beat-fill"></span><i></i></div>
+          </aside>
           <aside class="solenoid-panel" aria-label="Solenoid rig status">
             <div class="solenoid-heading">
               <span class="solenoid-core" aria-hidden="true"><i></i></span>
@@ -112,7 +119,7 @@
                 <button type="button" data-needle-turn="1" aria-label="Rotate needle clockwise">+</button>
               </div>
             </div>
-            <div class="course-card"><small>COURSE TO HARBOR</small><strong id="course-distance">—</strong><span>Keep to the marked channel</span></div>
+            <div class="course-card"><small id="course-label">COURSE TO HARBOR</small><strong id="course-distance">—</strong><span id="course-hint">Keep to the marked channel</span></div>
             <div class="mobile-controls" aria-label="Touch controls">
               <button data-control="up" aria-label="Steer forward">▲</button>
               <div><button data-control="left" aria-label="Steer left">◀</button><button data-control="down" aria-label="Steer backward">▼</button><button data-control="right" aria-label="Steer right">▶</button></div>

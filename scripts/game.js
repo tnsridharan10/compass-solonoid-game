@@ -13,7 +13,7 @@
     play: document.getElementById("game-screen")
   };
   const levels = [
-    { name: "North Channel", region: "PUGET SOUND · 01", difficulty: "CALM WATERS", start: [.34,.79], goal: [.66,.2], rocks: [[.39,.65],[.53,.39],[.7,.51]], buoys: [[.55,.59],[.28,.32]] },
+    { name: "Three-Pin Tutorial", region: "CHART ROOM · 01", difficulty: "BEGINNER TRAINING", start: [.34,.79], goal: [.66,.2], rocks: [[.39,.65],[.53,.39],[.7,.51]], buoys: [[.55,.59],[.28,.32]] },
     { name: "Widow's Reach", region: "SALISH SEA · 02", difficulty: "CROSS-CURRENT", start: [.34,.82], goal: [.66,.18], rocks: [[.29,.62],[.42,.43],[.55,.68],[.73,.39]], buoys: [[.33,.31],[.67,.59],[.51,.27]] },
     { name: "Blackwater Cut", region: "OUTER COAST · 03", difficulty: "HEAVY ANOMALY", start: [.34,.84], goal: [.66,.17], rocks: [[.27,.68],[.39,.47],[.53,.71],[.63,.37],[.76,.58]], buoys: [[.34,.3],[.58,.53],[.76,.28]] },
     { name: "The Narrows", region: "COLUMBIA BAR · 04", difficulty: "TIGHT CHANNEL", start: [.34,.19], goal: [.66,.83], rocks: [[.42,.36],[.44,.43],[.56,.59],[.68,.78]], buoys: [[.4,.72],[.58,.32]] },
@@ -46,9 +46,12 @@
     keys: new Set(), touch: new Set(), timer: 90, lastTime: 0, elapsed: 0,
     motionReduced: false, sound: true, difficulty: "standard", won: false, audioContext: null,
     bearing: 0, energy: 100, cooldownUntil: 0, cooldownDuration: 2600,
-    pulseStartedAt: 0, fieldDisruptedUntil: 0, pulseFeedbackUntil: 0
+    pulseStartedAt: 0, fieldDisruptedUntil: 0, pulseFeedbackUntil: 0,
+    maxUnlockedLevel: 1,
+    tutorial: { active: false, briefing: false, startedAt: 0, beatInterval: 3200, beatWindow: 220, stations: [], current: 0, score: 0, feedback: "", feedbackUntil: 0 }
   };
   const storageKey = "azimuth-settings";
+  const progressKey = "azimuth-progress";
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function createShoreline(start, curves) {
@@ -63,6 +66,24 @@
       }
     });
     return points;
+  }
+
+  function loadProgress() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(progressKey) || "{}");
+      const unlocked = Number(saved.maxUnlockedLevel);
+      if (Number.isInteger(unlocked)) state.maxUnlockedLevel = Math.max(1, Math.min(levels.length, unlocked));
+    } catch (error) {
+      console.warn("Azimuth progress could not be loaded.", error);
+    }
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(progressKey, JSON.stringify({ maxUnlockedLevel: state.maxUnlockedLevel }));
+    } catch (error) {
+      console.warn("Azimuth progress could not be saved.", error);
+    }
   }
 
   function shorelineX(points, normalizedY) {
@@ -154,6 +175,7 @@
   function showScreen(name) {
     Object.keys(screens).forEach(key => { screens[key].hidden = key !== name; });
     state.scene = name === "play" ? "playing" : name;
+    if (name === "levels") renderLevels();
     if (name === "play") {
       document.getElementById("game-message").hidden = true;
       if (state.boat.x === 0 || state.won) startLevel(state.level);
@@ -167,8 +189,14 @@
       const button = document.createElement("button");
       button.className = "level-card";
       button.type = "button";
-      button.innerHTML = `<span class="level-index">CHART 0${index + 1}</span><strong>${level.name}</strong><small>${level.region}</small>`;
+      const unlocked = index < state.maxUnlockedLevel;
+      if (!unlocked) {
+        button.classList.add("is-locked");
+        button.disabled = true;
+      }
+      button.innerHTML = `<span class="level-index">CHART 0${index + 1} · ${unlocked ? "OPEN" : "LOCKED"}</span><strong>${level.name}</strong><small>${unlocked ? level.region : `CLEAR CHART ${String(index).padStart(2, "0")} TO UNLOCK`}</small>`;
       button.addEventListener("click", () => {
+        if (index >= state.maxUnlockedLevel) return;
         state.level = index;
         startLevel(index);
       });
@@ -185,8 +213,22 @@
   }
 
   function startLevel(index) {
+    if (index < 0 || index >= state.maxUnlockedLevel) {
+      showScreen("levels");
+      return;
+    }
     state.level = index;
-    state.timer = state.difficulty === "calm" ? 120 : state.difficulty === "rough" ? 65 : 90;
+    state.tutorial.active = index === 0;
+    state.tutorial.briefing = false;
+    state.tutorial.startedAt = 0;
+    state.tutorial.current = 0;
+    state.tutorial.score = 0;
+    state.tutorial.feedback = "";
+    state.tutorial.feedbackUntil = 0;
+    state.tutorial.stations = state.tutorial.active
+      ? [45, 135, 225].map(bearing => ({ bearing, locked: false }))
+      : [];
+    state.timer = state.tutorial.active ? 120 : state.difficulty === "calm" ? 120 : state.difficulty === "rough" ? 65 : 90;
     state.won = false;
     state.energy = 100;
     state.cooldownUntil = 0;
@@ -194,12 +236,31 @@
     state.fieldDisruptedUntil = 0;
     state.pulseFeedbackUntil = 0;
     setBoatAtStart();
+    if (state.tutorial.active) {
+      state.boat.x = state.width * .5;
+      state.boat.y = state.height * .53;
+      state.boat.speed = 0;
+      state.bearing = 0;
+    }
     document.getElementById("hud-level").textContent = `0${index + 1} / ${levels[index].name.toUpperCase()}`;
+    document.getElementById("hud-timer-label").textContent = state.tutorial.active ? "TRAINING TIME" : "TIME TO TIDE";
+    document.getElementById("tutorial-card").hidden = !state.tutorial.active;
+    document.getElementById("game-screen").classList.toggle("tutorial-active", state.tutorial.active);
+    document.getElementById("course-label").textContent = state.tutorial.active ? "PINS SECURED" : "COURSE TO HARBOR";
+    document.getElementById("course-hint").textContent = state.tutorial.active ? "Lock all three in order" : "Keep to the marked channel";
     document.getElementById("game-message").hidden = true;
     showScreen("play");
-    state.scene = "playing";
     state.lastTime = performance.now();
     updateHud();
+    updateRigHud(state.lastTime);
+    if (state.tutorial.active) {
+      showMessage("BEGINNER TRAINING", "Three pins. One rhythm.", "Tune the azimuth needle to the active pin's bearing (within 8°). Press SPACE when the beat bar reaches its gold window. Lock all three pins in order before the two-minute timer runs out.", "BEGIN TUTORIAL", false);
+      state.tutorial.briefing = true;
+      document.getElementById("message-action").dataset.tutorialIntro = "true";
+      updateTutorialHud(state.lastTime);
+      return;
+    }
+    state.scene = "playing";
     playSignal([660, 880]);
   }
 
@@ -215,13 +276,26 @@
     document.getElementById("message-copy").textContent = copy;
     document.getElementById("message-action").innerHTML = `<span>▶</span> ${action.replace(/^▶\s*/, "")}`;
     document.getElementById("message-action").dataset.resumable = String(resumable);
+    document.getElementById("message-action").dataset.tutorialIntro = "false";
+    document.getElementById("message-action").dataset.goToLevels = "false";
     document.getElementById("game-message").hidden = false;
     state.scene = "paused";
   }
 
   function endGame(won) {
     state.won = won;
-    showMessage(won ? "PASSAGE COMPLETE" : "VOYAGE LOST", won ? "Harbor in sight" : "The sea has claimed the passage", won ? "Your crew is safely ashore. The next chart is ready when you are." : "The channel is unforgiving. Plot a new course and try again.", won ? "SAIL NEXT CHART" : "RETRY CHART", false);
+    if (won && state.level + 1 < levels.length) {
+      state.maxUnlockedLevel = Math.max(state.maxUnlockedLevel, state.level + 2);
+      saveProgress();
+      renderLevels();
+    }
+    const nextChart = levels[(state.level + 1) % levels.length];
+    const successCopy = won
+      ? state.level + 1 < levels.length
+        ? `Your crew is safely ashore. Chart 0${state.level + 2} — ${nextChart.name} — is unlocked.`
+        : "Your crew has completed the final passage. All charts are open."
+      : "The channel is unforgiving. Plot a new course and try again.";
+    showMessage(won ? "PASSAGE COMPLETE" : "VOYAGE LOST", won ? "Harbor in sight" : "The sea has claimed the passage", successCopy, won ? "SAIL NEXT CHART" : "RETRY CHART", false);
     document.getElementById("message-action").dataset.resumable = "false";
     playSignal(won ? [880, 1100, 1320] : [330, 260]);
   }
@@ -400,6 +474,12 @@
   }
 
   function drawLevel() {
+    if (state.tutorial.active) {
+      drawTutorialStations();
+      drawPulseEffect();
+      drawBoat();
+      return;
+    }
     const level = levels[state.level], w = state.width, h = state.height;
     ctx.save();
     ctx.setLineDash([7, 7]);
@@ -416,6 +496,56 @@
     drawPulseEffect();
     drawBoat();
     ctx.restore();
+  }
+
+  function getTutorialStationPosition(station) {
+    const radius = Math.min(state.width, state.height) * .23;
+    const angle = station.bearing * Math.PI / 180;
+    return {
+      x: state.boat.x + Math.sin(angle) * radius,
+      y: state.boat.y - Math.cos(angle) * radius
+    };
+  }
+
+  function drawTutorialStations() {
+    const stations = state.tutorial.stations;
+    const active = stations[state.tutorial.current];
+    if (active) {
+      const target = getTutorialStationPosition(active);
+      ctx.save();
+      ctx.setLineDash([3, 6]);
+      ctx.strokeStyle = "rgba(211, 183, 123, .42)";
+      ctx.beginPath(); ctx.moveTo(state.boat.x, state.boat.y); ctx.lineTo(target.x, target.y); ctx.stroke();
+      ctx.restore();
+    }
+    stations.forEach((station, index) => {
+      const point = getTutorialStationPosition(station);
+      const isActive = index === state.tutorial.current;
+      const isLocked = station.locked;
+      const pulse = state.motionReduced ? 0 : Math.sin(state.elapsed * 3) * 2;
+      ctx.save();
+      ctx.globalAlpha = isLocked ? .85 : isActive ? 1 : .35;
+      ctx.strokeStyle = isLocked ? "rgba(164, 199, 166, .9)" : isActive ? "rgba(211, 183, 123, .92)" : "rgba(190, 195, 168, .55)";
+      ctx.fillStyle = isLocked ? "rgba(164, 199, 166, .16)" : isActive ? "rgba(211, 183, 123, .14)" : "rgba(7, 28, 39, .48)";
+      ctx.lineWidth = isActive ? 1.5 : 1;
+      ctx.beginPath(); ctx.arc(point.x, point.y, 19 + (isActive ? pulse : 0), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(point.x, point.y, 12, 0, Math.PI * 2); ctx.stroke();
+      if (isLocked) {
+        ctx.fillStyle = "#a4c7a6";
+        ctx.font = "bold 13px 'DM Sans', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("✓", point.x, point.y + 5);
+      } else {
+        ctx.strokeStyle = isActive ? "#e1c47f" : "rgba(190, 195, 168, .7)";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(point.x - 6, point.y - 7); ctx.lineTo(point.x - 6, point.y + 6); ctx.moveTo(point.x, point.y - 7); ctx.lineTo(point.x, point.y + 6); ctx.moveTo(point.x + 6, point.y - 7); ctx.lineTo(point.x + 6, point.y + 6); ctx.stroke();
+        ctx.fillStyle = isActive ? "#e1c47f" : "rgba(190, 195, 168, .75)";
+        ctx.font = "7px 'DM Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(`PIN 0${index + 1}`, point.x, point.y + 31);
+      }
+      ctx.restore();
+    });
   }
 
   function drawRock(x, y, r) {
@@ -529,9 +659,105 @@
     state.fieldDisruptedUntil = now + 1300;
     state.pulseFeedbackUntil = now + 650;
     state.boat.angle = (state.bearing - 90) * Math.PI / 180;
-    state.boat.speed = Math.max(state.boat.speed, 32);
+    state.boat.speed = state.tutorial.active ? 0 : Math.max(state.boat.speed, 32);
     updateRigHud(now);
-    playSignal([180, 360, 540]);
+    const accepted = state.tutorial.active ? resolveTutorialPulse(now) : true;
+    playSignal(accepted ? [180, 360, 540] : [220, 160]);
+  }
+
+  function getTutorialBeat(now) {
+    const elapsed = Math.max(0, now - state.tutorial.startedAt);
+    const cyclePosition = elapsed % state.tutorial.beatInterval;
+    const beatAt = state.tutorial.beatInterval / 2;
+    const beatError = Math.abs(cyclePosition - beatAt);
+    const onBeat = beatError <= state.tutorial.beatWindow;
+    const untilBeat = cyclePosition < beatAt ? beatAt - cyclePosition : state.tutorial.beatInterval - cyclePosition + beatAt;
+    return { cyclePosition, beatError, onBeat, untilBeat };
+  }
+
+  function resolveTutorialPulse(now) {
+    const tutorial = state.tutorial;
+    const station = tutorial.stations[tutorial.current];
+    if (!station) return false;
+    const beat = getTutorialBeat(now);
+    const bearingError = Math.abs(((state.bearing - station.bearing + 540) % 360) - 180);
+    if (bearingError > 8) {
+      tutorial.score = Math.max(0, tutorial.score - 15);
+      tutorial.feedback = `OFF BEARING · SET NEEDLE TO ${String(station.bearing).padStart(3, "0")}°`;
+      tutorial.feedbackUntil = now + 2200;
+      updateTutorialHud(now);
+      return false;
+    }
+    if (!beat.onBeat) {
+      tutorial.score = Math.max(0, tutorial.score - 10);
+      tutorial.feedback = "RHYTHM MISSED · WAIT FOR THE GOLD BEAT";
+      tutorial.feedbackUntil = now + 2200;
+      updateTutorialHud(now);
+      return false;
+    }
+    const index = tutorial.current;
+    const precisionBonus = Math.round((1 - beat.beatError / state.tutorial.beatWindow) * 50);
+    const points = 100 + Math.max(0, precisionBonus);
+    station.locked = true;
+    tutorial.current += 1;
+    tutorial.score += points;
+    tutorial.feedback = `PIN 0${index + 1} SECURED · +${points}`;
+    tutorial.feedbackUntil = now + 2000;
+    updateTutorialHud(now);
+    if (tutorial.current === tutorial.stations.length) finishTutorial(now);
+    return true;
+  }
+
+  function updateTutorialHud(now) {
+    const tutorial = state.tutorial;
+    const station = tutorial.stations[tutorial.current];
+    document.getElementById("tutorial-score").textContent = String(tutorial.score).padStart(3, "0");
+    if (!station) {
+      document.getElementById("tutorial-station").textContent = "ALL PINS SECURED";
+      document.getElementById("tutorial-target").textContent = "CHART 02 OPEN";
+      document.getElementById("tutorial-hint").textContent = tutorial.feedback || "Training complete.";
+      document.getElementById("tutorial-beat-readout").textContent = "LOCKS SET";
+      document.getElementById("beat-fill").style.width = "100%";
+      return;
+    }
+    document.getElementById("tutorial-station").textContent = `PIN 0${tutorial.current + 1} / 03`;
+    document.getElementById("tutorial-target").textContent = `NEEDLE → ${String(station.bearing).padStart(3, "0")}°`;
+    document.getElementById("tutorial-hint").textContent = now < tutorial.feedbackUntil
+      ? tutorial.feedback
+      : "Set bearing within 8° · pulse in the gold window";
+    if (tutorial.briefing || !tutorial.startedAt) {
+      document.getElementById("tutorial-beat-readout").textContent = "START TO BEGIN";
+      document.getElementById("beat-fill").style.width = "0%";
+      document.getElementById("beat-track").classList.remove("is-on-beat");
+      return;
+    }
+    const beat = getTutorialBeat(now);
+    document.getElementById("beat-fill").style.width = `${beat.cyclePosition / tutorial.beatInterval * 100}%`;
+    document.getElementById("tutorial-beat-readout").textContent = beat.onBeat
+      ? "ON BEAT · FIRE"
+      : `NEXT BEAT ${Math.max(0, beat.untilBeat / 1000).toFixed(1)}s`;
+    document.getElementById("beat-track").classList.toggle("is-on-beat", beat.onBeat);
+    document.getElementById("tutorial-card").classList.toggle("is-on-beat", beat.onBeat);
+  }
+
+  function finishTutorial(now) {
+    const bonus = Math.ceil(state.timer) * 5;
+    state.tutorial.score += bonus;
+    state.won = true;
+    state.maxUnlockedLevel = Math.max(state.maxUnlockedLevel, 2);
+    saveProgress();
+    renderLevels();
+    document.getElementById("tutorial-hint").textContent = `ALL THREE PINS SET · +${bonus} TIME BONUS`;
+    updateTutorialHud(now);
+    showMessage("TRAINING COMPLETE", "Three pins set.", `Score ${state.tutorial.score}. Chart 02 — Widow's Reach — is now unlocked.`, "OPEN CHART SELECT", false);
+    document.getElementById("message-action").dataset.goToLevels = "true";
+    playSignal([660, 880, 1100]);
+  }
+
+  function failTutorial() {
+    state.won = false;
+    showMessage("TRAINING FAILED", "The tide ran out.", `Score ${state.tutorial.score}. ${state.tutorial.current} of 3 pin locks secured. Reset the exercise and try again.`, "RETRY TUTORIAL", false);
+    playSignal([330, 260]);
   }
 
   function updateGame(dt) {
@@ -541,7 +767,19 @@
     const rotate = (state.keys.has("e") ? 1 : 0) - (state.keys.has("q") ? 1 : 0);
     if (rotate) rotateBearing(rotate * 105 * dt);
     state.timer -= dt;
-    if (state.timer <= 0) { state.timer = 0; updateHud(); endGame(false); return; }
+    if (state.timer <= 0) {
+      state.timer = 0;
+      updateHud();
+      if (state.tutorial.active) failTutorial();
+      else endGame(false);
+      return;
+    }
+    if (state.tutorial.active) {
+      updateHud();
+      updateTutorialHud(now);
+      updateRigHud(now);
+      return;
+    }
     const boat = state.boat;
     const speedFactor = state.difficulty === "rough" ? 1.3 : state.difficulty === "calm" ? .75 : 1;
     const turn = state.keys.has("ArrowLeft") || state.keys.has("a") || state.touch.has("left") ? -1 : state.keys.has("ArrowRight") || state.keys.has("d") || state.touch.has("right") ? 1 : 0;
@@ -584,6 +822,10 @@
     const minutes = Math.floor(state.timer / 60).toString().padStart(2, "0");
     const seconds = Math.floor(state.timer % 60).toString().padStart(2, "0");
     document.getElementById("hud-timer").textContent = `${minutes}:${seconds}`;
+    if (state.tutorial.active) {
+      document.getElementById("course-distance").textContent = `${state.tutorial.current}/3`;
+      return;
+    }
     const goal = levels[state.level].goal;
     const distance = Math.hypot(goal[0] * state.width - state.boat.x, goal[1] * state.height - state.boat.y);
     document.getElementById("course-distance").textContent = `${Math.round(distance / 8)} NM`;
@@ -601,6 +843,7 @@
 
   function init() {
     loadSettings();
+    loadProgress();
     renderLevels();
     resize();
     window.addEventListener("resize", resize);
@@ -615,7 +858,21 @@
       rotateBearing(Number(button.dataset.needleTurn) * 5);
     }));
     document.getElementById("message-action").addEventListener("click", event => {
-      const resumable = event.currentTarget.dataset.resumable === "true";
+      const action = event.currentTarget;
+      if (state.tutorial.briefing) {
+        state.tutorial.briefing = false;
+        state.tutorial.startedAt = performance.now();
+        state.scene = "playing";
+        document.getElementById("game-message").hidden = true;
+        state.lastTime = state.tutorial.startedAt;
+        updateTutorialHud(state.tutorial.startedAt);
+        return;
+      }
+      if (action.dataset.goToLevels === "true") {
+        showScreen("levels");
+        return;
+      }
+      const resumable = action.dataset.resumable === "true";
       if (resumable) { state.scene = "playing"; document.getElementById("game-message").hidden = true; state.lastTime = performance.now(); }
       else if (state.won) startLevel((state.level + 1) % levels.length);
       else startLevel(state.level);
